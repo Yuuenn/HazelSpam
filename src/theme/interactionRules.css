@@ -392,6 +392,14 @@
     );
 }
 
+.chat-input-ctnr[data-hazelspam-composer-actions='stacked'].chat-input-focus
+    > .chat-input-area
+    > textarea.chat-input {
+    padding-right: calc(
+        var(--hazelspam-composer-action-size, 20px) + var(--hazelspam-composer-action-gap, 2px)
+    );
+}
+
 .chat-input-ctnr > .hazelspam-dm-composer-toolbar-item .hazelspam-dm-composer-toolbar-btn {
     width: var(--hazelspam-composer-action-size, 20px);
     height: var(--hazelspam-composer-action-size, 20px);
