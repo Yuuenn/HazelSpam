@@ -6,8 +6,10 @@
     transition:
         background var(--p-button-transition-duration, var(--hazelspam-motion-duration-fast, 0.12s)),
         color var(--p-button-transition-duration, var(--hazelspam-motion-duration-fast, 0.12s)),
-        border-color var(--p-button-transition-duration, var(--hazelspam-motion-duration-fast, 0.12s)),
-        outline-color var(--p-button-transition-duration, var(--hazelspam-motion-duration-fast, 0.12s)),
+        border-color
+            var(--p-button-transition-duration, var(--hazelspam-motion-duration-fast, 0.12s)),
+        outline-color
+            var(--p-button-transition-duration, var(--hazelspam-motion-duration-fast, 0.12s)),
         box-shadow var(--p-button-transition-duration, var(--hazelspam-motion-duration-fast, 0.12s));
 }
 
@@ -35,7 +37,8 @@
 
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
     :is(.emotion-pack-item__name, .emotion-pack-item__text small, .emotion-grid-item__text) {
-    transition: color var(--hazelspam-motion-duration-fast, 0.12s) var(--hazelspam-motion-ease-standard, ease);
+    transition: color var(--hazelspam-motion-duration-fast, 0.12s)
+        var(--hazelspam-motion-ease-standard, ease);
 }
 
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root) .emoji-cell:hover {
@@ -47,7 +50,10 @@
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root) .emoji-cell:focus-visible {
     box-shadow: var(
         --hazelspam-focus-ring-shadow,
-        var(--p-focus-ring-shadow, 0 0 0 3px color-mix(in srgb, var(--hazelspam-color-accent) 18%, transparent))
+        var(
+            --p-focus-ring-shadow,
+            0 0 0 3px color-mix(in srgb, var(--hazelspam-color-accent) 18%, transparent)
+        )
     );
     outline: var(--hazelspam-focus-ring-width, var(--p-focus-ring-width, 2px))
         var(--hazelspam-focus-ring-style, var(--p-focus-ring-style, solid))
@@ -163,8 +169,10 @@
     transition:
         background var(--p-button-transition-duration, var(--hazelspam-motion-duration-fast, 0.12s)),
         color var(--p-button-transition-duration, var(--hazelspam-motion-duration-fast, 0.12s)),
-        border-color var(--p-button-transition-duration, var(--hazelspam-motion-duration-fast, 0.12s)),
-        outline-color var(--p-button-transition-duration, var(--hazelspam-motion-duration-fast, 0.12s)),
+        border-color
+            var(--p-button-transition-duration, var(--hazelspam-motion-duration-fast, 0.12s)),
+        outline-color
+            var(--p-button-transition-duration, var(--hazelspam-motion-duration-fast, 0.12s)),
         box-shadow var(--p-button-transition-duration, var(--hazelspam-motion-duration-fast, 0.12s));
 }
 
@@ -187,13 +195,19 @@
 .hazelspam-dm-action-group .hazelspam-inline-action-btn:focus-visible {
     box-shadow: var(
         --hazelspam-focus-ring-shadow,
-        var(--p-focus-ring-shadow, 0 0 0 2px color-mix(in srgb, var(--hazelspam-color-accent, #23ade5) 28%, transparent))
+        var(
+            --p-focus-ring-shadow,
+            0 0 0 2px color-mix(in srgb, var(--hazelspam-color-accent, #23ade5) 28%, transparent)
+        )
     );
     outline: var(--hazelspam-focus-ring-width, var(--p-focus-ring-width, 2px))
         var(--hazelspam-focus-ring-style, var(--p-focus-ring-style, solid))
         var(
             --hazelspam-focus-ring-color,
-            var(--p-focus-ring-color, color-mix(in srgb, var(--hazelspam-color-accent, #23ade5) 42%, transparent))
+            var(
+                --p-focus-ring-color,
+                color-mix(in srgb, var(--hazelspam-color-accent, #23ade5) 42%, transparent)
+            )
         );
     outline-offset: var(--hazelspam-focus-ring-offset, var(--p-focus-ring-offset, 1px));
 }
@@ -216,7 +230,7 @@
     white-space: nowrap;
 }
 
-.icon-left-part > .hazelspam-host-toolbar-item {
+:is(.icon-left-part, .icon-right-part) > .hazelspam-host-toolbar-item {
     display: inline-flex;
     align-items: center;
     flex: 0 0 auto;
@@ -244,7 +258,26 @@
     --hazelspam-crybaby-active-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='1%201%2022%2022'%3E%3Cg%20fill='none'%20stroke='black'%20stroke-linecap='round'%20stroke-linejoin='round'%20stroke-width='1.5'%3E%3Cpath%20d='M19.5%2012.572L12%2020l-7.5-7.428A5%205%200%201%201%2012%206.006a5%205%200%201%201%207.5%206.572'/%3E%3C/g%3E%3C/svg%3E");
 }
 
+.icon-right-part > .hazelspam-host-toolbar-item {
+    width: 24px;
+    height: 24px;
+    margin: 0 5px 0 0;
+}
+
+.icon-right-part
+    > .hazelspam-host-toolbar-item:has(
+        .hazelspam-dm-composer-toolbar-btn[data-hazelspam-toolbar-action='crybaby']
+    ) {
+    order: -2;
+}
+
+.icon-right-part
+    > .hazelspam-host-toolbar-item[data-hazelspam-host-placement='composer-idle-actions'] {
+    order: -1;
+}
+
 .icon-left-part > .hazelspam-host-toolbar-item > .hazelspam-host-toolbar-btn,
+.icon-right-part > .hazelspam-host-toolbar-item > .hazelspam-host-toolbar-btn,
 .hazelspam-dm-composer-toolbar-item .hazelspam-host-toolbar-btn {
     display: inline-flex;
     align-items: center;
@@ -256,6 +289,12 @@
     cursor: pointer;
 }
 
+.icon-right-part > .hazelspam-host-toolbar-item > .hazelspam_app_btn,
+.icon-right-part
+    .hazelspam-dm-composer-toolbar-btn[data-hazelspam-toolbar-action='crybaby'][aria-pressed='false'] {
+    color: var(--graph_icon, var(--hazelspam-host-button-color, #c9ccd0));
+}
+
 .icon-left-part .hazelspam-host-toolbar-btn:focus-visible {
     outline: none;
 }
@@ -263,6 +302,166 @@
 .hazelspam_app_btn {
     width: var(--hazelspam-size-app-button, 24px);
     height: var(--hazelspam-size-app-button, 24px);
+}
+
+.icon-right-part .hazelspam_app_btn {
+    width: 24px;
+    height: 24px;
+    line-height: 0;
+}
+
+.chat-input-ctnr > .hazelspam-dm-composer-toolbar-item {
+    display: none;
+    flex: 0 0 auto;
+    width: var(--hazelspam-composer-action-size, 20px);
+    height: var(--hazelspam-composer-action-size, 20px);
+    margin: 2px 2px 0 0;
+}
+
+.chat-input-ctnr[data-hazelspam-composer-actions='stacked'] > .hazelspam-dm-composer-toolbar-item {
+    position: absolute;
+    right: calc(
+        var(--hazelspam-composer-native-action-edge, 8px) +
+            var(--hazelspam-composer-native-action-size, 24px) +
+            var(--hazelspam-composer-action-gap, 2px)
+    );
+    z-index: 2;
+    margin: 0;
+}
+
+.chat-input-ctnr[data-hazelspam-composer-actions='stacked'] {
+    --hazelspam-composer-action-size: 24px;
+    --hazelspam-composer-action-icon-size: 18px;
+    --hazelspam-composer-action-gap: 4px;
+    --hazelspam-composer-action-align-offset: 0px;
+    --hazelspam-composer-action-color: color-mix(
+        in srgb,
+        var(--graph_icon, var(--hazelspam-host-button-color, #c9ccd0)) 76%,
+        transparent
+    );
+    --hazelspam-composer-action-bg: color-mix(
+        in srgb,
+        var(--graph_icon, var(--hazelspam-host-button-color, #c9ccd0)) 10%,
+        transparent
+    );
+    --hazelspam-composer-action-hover-color: var(
+        --graph_icon,
+        var(--hazelspam-host-button-color, #c9ccd0)
+    );
+    --hazelspam-composer-action-hover-bg: color-mix(
+        in srgb,
+        var(--graph_icon, var(--hazelspam-host-button-color, #c9ccd0)) 16%,
+        transparent
+    );
+    --hazelspam-composer-action-disabled-color: color-mix(
+        in srgb,
+        var(--graph_icon, var(--hazelspam-host-button-color, #c9ccd0)) 34%,
+        transparent
+    );
+    --hazelspam-composer-action-disabled-bg: color-mix(
+        in srgb,
+        var(--graph_icon, var(--hazelspam-host-button-color, #c9ccd0)) 6%,
+        transparent
+    );
+}
+
+.chat-input-ctnr.chat-input-focus > .hazelspam-dm-composer-toolbar-item {
+    display: inline-flex;
+}
+
+.chat-input-ctnr[data-hazelspam-composer-actions='stacked'].chat-input-focus
+    > .hazelspam-dm-composer-toolbar-item[data-hazelspam-toolbar-action='repeat'] {
+    top: calc(
+        var(--hazelspam-composer-native-action-top, 3px) +
+            var(--hazelspam-composer-action-align-offset, 2px)
+    );
+}
+
+.chat-input-ctnr[data-hazelspam-composer-actions='stacked'].chat-input-focus
+    > .hazelspam-dm-composer-toolbar-item[data-hazelspam-toolbar-action='clear'] {
+    bottom: calc(
+        var(--hazelspam-composer-native-action-bottom, 3px) +
+            var(--hazelspam-composer-action-align-offset, 2px)
+    );
+}
+
+.chat-input-ctnr[data-hazelspam-composer-actions='stacked'].chat-input-focus > .chat-input-area {
+    padding-right: calc(
+        var(--hazelspam-composer-native-input-padding, 40px) +
+            var(--hazelspam-composer-action-size, 20px) + var(--hazelspam-composer-action-gap, 2px)
+    );
+}
+
+.chat-input-ctnr > .hazelspam-dm-composer-toolbar-item .hazelspam-dm-composer-toolbar-btn {
+    width: var(--hazelspam-composer-action-size, 20px);
+    height: var(--hazelspam-composer-action-size, 20px);
+    margin: 0;
+    border-radius: 50%;
+    color: var(
+        --hazelspam-composer-action-color,
+        var(--graph_icon, var(--hazelspam-host-button-color, #c9ccd0))
+    );
+    background: var(--hazelspam-composer-action-bg, rgba(127, 127, 127, 0.1));
+    transition:
+        color var(--hazelspam-motion-duration-fast, 0.12s),
+        background var(--hazelspam-motion-duration-fast, 0.12s),
+        opacity var(--hazelspam-motion-duration-fast, 0.12s);
+}
+
+.chat-input-ctnr > .hazelspam-dm-composer-toolbar-item .hazelspam-host-toolbar-icon {
+    width: var(--hazelspam-composer-action-icon-size, 16px);
+    height: var(--hazelspam-composer-action-icon-size, 16px);
+}
+
+.chat-input-ctnr
+    > .hazelspam-dm-composer-toolbar-item
+    .hazelspam-dm-composer-toolbar-btn:not(:disabled):hover {
+    color: var(--hazelspam-composer-action-hover-color, currentColor);
+    background: var(--hazelspam-composer-action-hover-bg, rgba(127, 127, 127, 0.16));
+}
+
+.chat-input-ctnr > .hazelspam-dm-composer-toolbar-item .hazelspam-dm-composer-toolbar-btn:disabled {
+    cursor: default;
+    color: var(--hazelspam-composer-action-disabled-color, currentColor);
+    background: var(--hazelspam-composer-action-disabled-bg, rgba(127, 127, 127, 0.06));
+    opacity: 1;
+    pointer-events: none;
+}
+
+.chat-input-ctnr[data-hazelspam-crybaby-active='true'] {
+    isolation: isolate;
+    border-color: transparent !important;
+}
+
+.chat-input-ctnr[data-hazelspam-crybaby-active='true']::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    z-index: 1;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(
+        90deg,
+        #f97316 0,
+        #eab308 25px,
+        #22c55e 50px,
+        #06b6d4 75px,
+        #3b82f6 100px,
+        #8b5cf6 125px,
+        #d946ef 150px,
+        #f43f5e 175px,
+        #f97316 200px
+    );
+    background-repeat: repeat-x;
+    background-size: 200px 100%;
+    pointer-events: none;
+    -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: hazelspam-crybaby-border-flow 2.4s linear infinite;
+    will-change: background-position;
 }
 
 .hazelspam-host-toolbar-icon-wrapper {
@@ -300,18 +499,24 @@
 .hazelspam-dm-composer-toolbar-item .hazelspam-dm-composer-toolbar-btn:focus-visible {
     box-shadow: var(
         --hazelspam-focus-ring-shadow,
-        var(--p-focus-ring-shadow, 0 0 0 2px color-mix(in srgb, var(--hazelspam-color-accent, #23ade5) 28%, transparent))
+        var(
+            --p-focus-ring-shadow,
+            0 0 0 2px color-mix(in srgb, var(--hazelspam-color-accent, #23ade5) 28%, transparent)
+        )
     );
     outline: var(--hazelspam-focus-ring-width, var(--p-focus-ring-width, 2px))
         var(--hazelspam-focus-ring-style, var(--p-focus-ring-style, solid))
         var(
             --hazelspam-focus-ring-color,
-            var(--p-focus-ring-color, color-mix(in srgb, var(--hazelspam-color-accent, #23ade5) 42%, transparent))
+            var(
+                --p-focus-ring-color,
+                color-mix(in srgb, var(--hazelspam-color-accent, #23ade5) 42%, transparent)
+            )
         );
     outline-offset: var(--hazelspam-focus-ring-offset, var(--p-focus-ring-offset, 1px));
 }
 
-@supports ((-webkit-mask-image: url("")) or (mask-image: url(""))) {
+@supports ((-webkit-mask-image: url('')) or (mask-image: url(''))) {
     .hazelspam-dm-composer-toolbar-btn[data-hazelspam-toolbar-action='crybaby'][aria-pressed='true']
         .hazelspam-host-toolbar-icon-wrapper {
         isolation: isolate;
@@ -332,7 +537,8 @@
         inset: -35%;
         background: var(--hazelspam-crybaby-flow-gradient);
         filter: saturate(1.08) brightness(1.02);
-        animation: hazelspam-crybaby-flow-spin var(--hazelspam-crybaby-flow-duration) linear infinite;
+        animation: hazelspam-crybaby-flow-spin var(--hazelspam-crybaby-flow-duration) linear
+            infinite;
         will-change: transform;
     }
 
@@ -352,6 +558,16 @@
     }
 }
 
+@keyframes hazelspam-crybaby-border-flow {
+    from {
+        background-position: 0 0;
+    }
+
+    to {
+        background-position: 200px 0;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
         :is(.emotion-pack-item, .emotion-grid-item, .emoji-cell),
@@ -361,6 +577,10 @@
 
     .hazelspam-dm-composer-toolbar-btn[data-hazelspam-toolbar-action='crybaby'][aria-pressed='true']
         .hazelspam-host-toolbar-icon-wrapper::before {
+        animation: none;
+    }
+
+    .chat-input-ctnr[data-hazelspam-crybaby-active='true']::before {
         animation: none;
     }
 }

@@ -2,7 +2,7 @@ import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { useBiliStore } from '@/stores/useBiliStore'
 import { useModuleStore } from '@/stores/useModuleStore'
 import { resolveHostTheme } from '@/composables/useHostThemeSync'
-import { createSvgIconWrapper, dq, pollingQuery } from '@/utils/dom'
+import { createSvgIconWrapper } from '@/utils/dom'
 import Logger from '@/utils/logger'
 import {
     APP_HOST_BUTTON_CLASS,
@@ -18,8 +18,10 @@ type UseAppButtonInjectionOptions = {
     onOpenPanel: () => void
 }
 
-const APP_BUTTON_HOST_SELECTOR = '.icon-left-part'
-const APP_BUTTON_READY_SELECTOR = '#control-panel-ctnr-box'
+const APP_BUTTON_HOST_SELECTORS = [
+    '#control-panel-ctnr-box .chat-main-row > .icon-right-part',
+    '.icon-left-part'
+] as const
 const APP_BUTTON_LABEL = '打开 HazelSpam 面板'
 const APP_BUTTON_DEFAULT_COLOR = '#C9CCD0'
 const APP_BUTTON_DARK_COLOR = '#46494D'
@@ -47,7 +49,6 @@ export const useAppButtonInjection = ({ onOpenPanel }: UseAppButtonInjectionOpti
     let appButtonIcon: SVGElement | null = null
     let hostMutationObserver: MutationObserver | null = null
     let themeMutationObserver: MutationObserver | null = null
-    let isHostInitialized = false
     let isHostInitializing = false
     let appButtonState: AppButtonState = 'ready'
     let appButtonRotationDeg = 0
@@ -244,13 +245,23 @@ export const useAppButtonInjection = ({ onOpenPanel }: UseAppButtonInjectionOpti
         return hostItem
     }
 
-    const renderAppButton = async (containerSelector: string): Promise<void> => {
-        const hostElement = await pollingQuery(document, containerSelector, 300, 1200, true)
-        if (!(hostElement instanceof HTMLElement)) return
+    const resolveAppButtonHost = () => {
+        for (const selector of APP_BUTTON_HOST_SELECTORS) {
+            const host = document.querySelector<HTMLElement>(selector)
+            if (!host) continue
+            if (
+                selector.includes('icon-right-part') &&
+                !host.closest('.chat-main-row')?.querySelector('textarea.chat-input')
+            ) {
+                continue
+            }
+            return host
+        }
+        return null
+    }
 
-        let button = hostElement.querySelector(
-            `.${APP_HOST_BUTTON_CLASS}`
-        ) as HTMLButtonElement | null
+    const renderAppButton = (hostElement: HTMLElement): void => {
+        let button = document.querySelector(`.${APP_HOST_BUTTON_CLASS}`) as HTMLButtonElement | null
 
         if (!button) {
             button = document.createElement('button')
@@ -276,7 +287,20 @@ export const useAppButtonInjection = ({ onOpenPanel }: UseAppButtonInjectionOpti
         button.classList.add(APP_HOST_BUTTON_CLASS, APP_HOST_TOOLBAR_BUTTON_CLASS)
         button.ariaLabel = APP_BUTTON_LABEL
         stripAppButtonBaseInlineStyles(button)
-        ensureAppButtonHostItem(hostElement, button)
+        const hostItem = ensureAppButtonHostItem(hostElement, button)
+        if (hostElement.classList.contains('icon-right-part')) {
+            hostItem.dataset.hazelspamHostPlacement = 'composer-idle-actions'
+            const firstNativeItem = Array.from(hostElement.children).find(
+                (element) => !element.classList.contains(APP_HOST_TOOLBAR_ITEM_CLASS)
+            )
+            if (firstNativeItem && hostItem.nextElementSibling !== firstNativeItem) {
+                hostElement.insertBefore(hostItem, firstNativeItem)
+            } else if (!firstNativeItem && hostItem.parentElement !== hostElement) {
+                hostElement.append(hostItem)
+            }
+        } else {
+            delete hostItem.dataset.hazelspamHostPlacement
+        }
 
         appButton = button
         appButtonIcon = button.querySelector(`.${APP_HOST_BUTTON_ICON_CLASS}`) as SVGElement | null
@@ -284,25 +308,22 @@ export const useAppButtonInjection = ({ onOpenPanel }: UseAppButtonInjectionOpti
     }
 
     const tryInitializeHostButton = () => {
-        if (isHostInitialized || isHostInitializing || !dq(APP_BUTTON_READY_SELECTOR)) {
-            return
-        }
+        if (isHostInitializing) return
+
+        const host = resolveAppButtonHost()
+        if (!host) return
+        const currentItem = appButton?.closest(`.${APP_HOST_TOOLBAR_ITEM_CLASS}`)
+        if (appButton?.isConnected && currentItem?.parentElement === host) return
 
         isHostInitializing = true
-
-        void renderAppButton(APP_BUTTON_HOST_SELECTOR)
-            .then(() => {
-                isHostInitialized = true
-                hostMutationObserver?.disconnect()
-                hostMutationObserver = null
-                logger.info('入口按钮初始化完成')
-            })
-            .catch((error: unknown) => {
-                logger.warn('入口按钮初始化失败', error)
-            })
-            .finally(() => {
-                isHostInitializing = false
-            })
+        try {
+            renderAppButton(host)
+            logger.info('入口按钮初始化完成')
+        } catch (error: unknown) {
+            logger.warn('入口按钮初始化失败', error)
+        } finally {
+            isHostInitializing = false
+        }
     }
 
     watch(
