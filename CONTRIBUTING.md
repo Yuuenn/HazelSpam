@@ -27,6 +27,14 @@ git checkout dev
 pnpm dev
 ```
 
+涉及 B 站直播间 DOM、入口注入或宿主布局时，使用固定端口的联调命令：
+
+```sh
+pnpm dev:host-ui
+```
+
+请按 [B 站宿主 UI 本机联调](./docs/host-ui-development.md) 完成真实页面取样、人类肉眼验收与 Agent 代码协作。
+
 # 注意事项
 
 - 提交`commit`时，请使用[约定式提交](https://www.conventionalcommits.org/zh-hans/v1.0.0)的格式

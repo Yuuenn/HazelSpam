@@ -4,6 +4,7 @@ import { sanitizeModuleConfig } from '@/utils/storage/schema'
 
 const {
     sendMsgMock,
+    sendEmotionMock,
     notificationSuccessMock,
     notificationErrorMock,
     notificationInfoMock,
@@ -15,6 +16,7 @@ const {
     biliStoreState
 } = vi.hoisted(() => ({
     sendMsgMock: vi.fn(),
+    sendEmotionMock: vi.fn(),
     notificationSuccessMock: vi.fn(),
     notificationErrorMock: vi.fn(),
     notificationInfoMock: vi.fn(),
@@ -31,6 +33,7 @@ const {
     biliStoreState: {
         current: null as {
             bilibiliLive: { ROOMID: number } | null
+            emotionData: unknown[]
         } | null
     }
 }))
@@ -45,7 +48,8 @@ vi.mock('@/stores/useBiliStore', () => ({
 
 vi.mock('@/utils/bili', () => ({
     BILIAPI: {
-        sendMsg: sendMsgMock
+        sendMsg: sendMsgMock,
+        sendEmotion: sendEmotionMock
     }
 }))
 
@@ -79,6 +83,12 @@ interface DanmakuActionPayload {
     replayDmid: string
 }
 
+interface EmotionDanmakuPayload {
+    displayContent: string
+    sendContent: string
+    sendAsText: boolean
+}
+
 interface DanmakuActionsModuleTestAccess {
     createDanmakuActionPayload(node: DanmakuNodeMock): DanmakuActionPayload | null
     createCrybabyDraft(
@@ -99,8 +109,21 @@ interface DanmakuActionsModuleTestAccess {
     } | null
     copyPayloadToClipboardAndComposer(payload: DanmakuActionPayload): Promise<void>
     repeatFromComposerToolbar(): Promise<void>
+    handleNativeComposerActionMouseDownCapture(event: Event): void
     dmCopy(msg: string): Promise<void>
     dmRepeat(sourceNode: HTMLElement | null, payload: DanmakuActionPayload): Promise<void>
+    createEmotionDanmakuPayload(node: EmotionDanmakuNodeMock): EmotionDanmakuPayload | null
+    dmRepeatEmotion(payload: EmotionDanmakuPayload): Promise<void>
+}
+
+interface EmotionDanmakuNodeMock {
+    classList: {
+        contains: (className: string) => boolean
+    }
+    dataset: {
+        danmaku?: string
+        image?: string
+    }
 }
 
 interface DanmakuMentionElementMock {
@@ -255,6 +278,8 @@ type ComposerHarness = {
 class MockTextarea {
     private internalValue = ''
     maxLength = -1
+    focus = vi.fn()
+    setSelectionRange = vi.fn()
     dispatchEvent = vi.fn((event: { type?: string }) => {
         if (event.type === 'input' || event.type === 'change') {
             /* noop, updated in harness */
@@ -271,7 +296,9 @@ class MockTextarea {
     }
 }
 
-const setupNativeComposerHarness = (): ComposerHarness => {
+const setupNativeComposerHarness = (
+    options: { useWrapperSendControl?: boolean; exposeVueVm?: boolean } = {}
+): ComposerHarness => {
     const textarea = new MockTextarea()
     const submittedValue = { current: '' }
     const panelVm = {
@@ -322,16 +349,20 @@ const setupNativeComposerHarness = (): ComposerHarness => {
                 return textarea
             }
             if (selector === '.chat-control-panel') {
-                return { __vue__: panelVm }
+                return { __vue__: options.exposeVueVm === false ? undefined : panelVm }
             }
             if (selector === '.chat-input-ctnr') {
                 return {
                     querySelectorAll: vi.fn((target: string) =>
-                        target === 'button' ? [sendButton] : []
+                        target === 'button' && !options.useWrapperSendControl ? [sendButton] : []
                     ),
-                    querySelector: vi.fn((target: string) =>
-                        target === 'textarea.chat-input' ? textarea : null
-                    ),
+                    querySelector: vi.fn((target: string) => {
+                        if (target === 'textarea.chat-input') return textarea
+                        if (target === '.send-btn-wrapper' && options.useWrapperSendControl) {
+                            return sendButton
+                        }
+                        return null
+                    }),
                     prepend: vi.fn()
                 }
             }
@@ -359,6 +390,8 @@ const setupNativeComposerHarness = (): ComposerHarness => {
 describe('DanmakuActionsModule', () => {
     beforeEach(() => {
         sendMsgMock.mockResolvedValue({ code: 0 })
+        sendEmotionMock.mockReset()
+        sendEmotionMock.mockResolvedValue({ code: 0 })
         notificationSuccessMock.mockReset()
         notificationErrorMock.mockReset()
         notificationInfoMock.mockReset()
@@ -373,7 +406,8 @@ describe('DanmakuActionsModule', () => {
             emitter: mitt()
         }
         biliStoreState.current = {
-            bilibiliLive: { ROOMID: 1001 }
+            bilibiliLive: { ROOMID: 1001 },
+            emotionData: []
         }
 
         vi.stubGlobal('navigator', {
@@ -413,6 +447,32 @@ describe('DanmakuActionsModule', () => {
         expect(clipboardWriteTextMock).toHaveBeenCalledWith('@大有人在  测试')
     })
 
+    it('keeps composer focus when pressing any action in the input action rail', () => {
+        class ElementMock {
+            closest = vi.fn()
+        }
+
+        vi.stubGlobal('Element', ElementMock)
+        const composerHost = { contains: vi.fn(() => true) }
+        const actionTarget = {}
+        const target = new ElementMock()
+        target.closest.mockImplementation((selector: string) =>
+            selector === '.chat-input-ctnr' ? composerHost : actionTarget
+        )
+        const event = {
+            target,
+            preventDefault: vi.fn()
+        } as unknown as Event
+        moduleStoreState.current!.moduleConfig.settings.danmakuActions.enable = true
+        const module = new DanmakuActionsModule('DanmakuActionsTest')
+        const access = module as unknown as DanmakuActionsModuleTestAccess
+
+        access.handleNativeComposerActionMouseDownCapture(event)
+
+        expect(composerHost.contains).toHaveBeenCalledWith(actionTarget)
+        expect(event.preventDefault).toHaveBeenCalledOnce()
+    })
+
     it('sends +1 as structured @ payload instead of plain @ string', async () => {
         const node = createAtDanmakuItem()
         const module = new DanmakuActionsModule('DanmakuActionsTest')
@@ -439,6 +499,45 @@ describe('DanmakuActionsModule', () => {
             0,
             ''
         )
+    })
+
+    it('resolves an inline emotion by image url and repeats it through the emotion API', async () => {
+        biliStoreState.current!.emotionData = [
+            {
+                pkg_id: 1,
+                emoticons: [
+                    {
+                        emoji: '呃呃',
+                        descript: '呃呃',
+                        emoticon_unique: '[官方表情_呃呃]',
+                        url: 'https://example.com/emotion.png'
+                    }
+                ]
+            }
+        ]
+        const node: EmotionDanmakuNodeMock = {
+            classList: {
+                contains: (className) =>
+                    className === 'chat-emoticon' || className === 'bulge-emoticon'
+            },
+            dataset: {
+                danmaku: '呃呃',
+                image: 'https://example.com/emotion.png@80w.webp'
+            }
+        }
+        const module = new DanmakuActionsModule('DanmakuActionsTest')
+        const access = module as unknown as DanmakuActionsModuleTestAccess
+
+        const payload = access.createEmotionDanmakuPayload(node)
+        expect(payload).toEqual({
+            displayContent: '呃呃',
+            sendContent: '[官方表情_呃呃]',
+            sendAsText: false
+        })
+
+        await access.dmRepeatEmotion(payload!)
+
+        expect(sendEmotionMock).toHaveBeenCalledWith('[官方表情_呃呃]', 1001)
     })
 
     it('does not send structured @ when the message has no extra body text', async () => {
@@ -497,6 +596,31 @@ describe('DanmakuActionsModule', () => {
         expect(clipboardWriteTextMock).toHaveBeenCalledTimes(2)
         expect(harness.textarea.value).toBe('@大有人在 测试 测试')
         expect(harness.panelVm.atUid).toBe(12806130)
+    })
+
+    it('appends copied content when the new composer uses a div send wrapper', async () => {
+        const harness = setupNativeComposerHarness({
+            useWrapperSendControl: true,
+            exposeVueVm: false
+        })
+        const module = new DanmakuActionsModule('DanmakuActionsTest')
+        const access = module as unknown as DanmakuActionsModuleTestAccess
+
+        await access.copyPayloadToClipboardAndComposer({
+            displayContent: '测试弹幕',
+            sendContent: '测试弹幕',
+            replyMid: 0,
+            replyAttr: 0,
+            replyUname: '',
+            replayDmid: ''
+        })
+        await flushMicrotasks()
+
+        expect(clipboardWriteTextMock).toHaveBeenCalledWith('测试弹幕')
+        expect(harness.textarea.value).toBe('测试弹幕')
+        expect(harness.textarea.focus).toHaveBeenCalledWith({ preventScroll: true })
+        expect(harness.textarea.setSelectionRange).toHaveBeenCalledWith(4, 4)
+        expect(messageErrorMock).not.toHaveBeenCalledWith('未找到直播间输入框')
     })
 
     it('does not append copied content when composer text would exceed length limit', async () => {

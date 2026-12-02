@@ -1,7 +1,7 @@
 import { onBeforeUnmount, watch, type Ref } from 'vue'
 
 export type EmotionImageWarmupPanel = {
-    packageId: number
+    packageId: string
     imageUrls: string[]
 }
 
@@ -15,9 +15,9 @@ const primedEmotionImageUrls = new Set<string>()
 const canWarmEmotionImages = () => typeof window !== 'undefined' && typeof Image !== 'undefined'
 
 const getNeighborPackageOrder = (
-    packageIds: number[],
-    currentPackageId: number | null
-): number[] => {
+    packageIds: string[],
+    currentPackageId: string | null
+): string[] => {
     if (packageIds.length === 0) {
         return []
     }
@@ -31,7 +31,7 @@ const getNeighborPackageOrder = (
         return packageIds
     }
 
-    const orderedPackageIds: number[] = []
+    const orderedPackageIds: string[] = []
 
     for (let offset = 1; offset < packageIds.length; offset += 1) {
         const nextIndex = currentIndex + offset
@@ -50,7 +50,7 @@ const getNeighborPackageOrder = (
 
 export const getEmotionWarmupUrls = (
     panels: EmotionImageWarmupPanel[],
-    currentPackageId: number | null
+    currentPackageId: string | null
 ) => {
     const orderedPackageIds = getNeighborPackageOrder(
         panels.map((panel) => panel.packageId),
@@ -134,7 +134,7 @@ const warmEmotionImage = (imageUrl: string) => {
 
 type UseEmotionImageWarmupOptions = {
     packagePanels: Readonly<Ref<EmotionImageWarmupPanel[]>>
-    currentPackageId: Ref<number | null>
+    currentPackageId: Ref<string | null>
 }
 
 export const useEmotionImageWarmup = ({

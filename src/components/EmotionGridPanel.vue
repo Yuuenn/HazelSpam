@@ -9,7 +9,7 @@ import type {
 import { useEmotionImageWarmup } from '@/composables/useEmotionImageWarmup'
 
 const props = defineProps<{
-    packageId: number | null
+    packageId: string | null
     packageImagePanels: EmotionPackageImagePanel[]
     selectedPackagePanel: EmotionPackagePanel | null
     selectedEmotionKeySet: Set<string>

@@ -5,6 +5,7 @@ import { useBiliStore } from '@/stores/useBiliStore'
 import { useModuleStore } from '@/stores/useModuleStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { normalizeSubmittedText } from '@/utils/textFallback'
+import { DEFAULT_DANMAKU_LENGTH_LIMIT } from '@/utils/danmakuLength'
 
 type UseTextSpamFormOptions = {
     activeTab: Readonly<Ref<TextTabPanel | null>>
@@ -37,7 +38,7 @@ export const useTextSpamForm = ({ activeTab }: UseTextSpamFormOptions) => {
     }
 
     const messageCharLimitMax = computed(() =>
-        Math.max(1, Number(biliStore.danmakuLengthLimit || 40))
+        Math.max(1, Number(biliStore.danmakuLengthLimit || DEFAULT_DANMAKU_LENGTH_LIMIT))
     )
 
     const combineTabs = computed({

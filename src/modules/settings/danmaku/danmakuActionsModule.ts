@@ -16,6 +16,7 @@ import {
     TOOLBAR_REPEAT_SVG
 } from '@/constants/danmakuActionIcons'
 import BaseModule from '@/modules/BaseModule'
+import { DEFAULT_DANMAKU_LENGTH_LIMIT, getDanmakuLength } from '@/utils/danmakuLength'
 
 const INLINE_COPY_SVG = `
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
@@ -42,6 +43,12 @@ interface DanmakuActionPayload {
     replyAttr: number
     replyUname: string
     replayDmid: string
+}
+
+interface EmotionDanmakuPayload {
+    displayContent: string
+    sendContent: string
+    sendAsText: boolean
 }
 
 interface NativeChatControlPanelVm {
@@ -73,8 +80,9 @@ interface ComposerDraft {
 
 interface NativeComposerContext {
     panel: NativeChatControlPanelVm
+    isNativePanel: boolean
     textarea: HTMLTextAreaElement
-    sendButton: HTMLButtonElement
+    sendControl: HTMLElement | null
     container: HTMLElement
 }
 
@@ -89,6 +97,7 @@ interface HostToolbarItemRef {
 }
 
 class DanmakuActionsModule extends BaseModule {
+    private readonly nativeComposerPlaceholder = '发弹幕'
     config = this.moduleStore.moduleConfig.settings.danmakuActions
     private readonly crybabySuffixCandidates = ['.', ',', ';', ':', '-'] as const
     private readonly inlineActionButtonClass = 'hazelspam-inline-action-btn'
@@ -97,7 +106,15 @@ class DanmakuActionsModule extends BaseModule {
     private readonly composerToolbarItemClass = 'hazelspam-dm-composer-toolbar-item'
     private readonly composerToolbarButtonClass = 'hazelspam-dm-composer-toolbar-btn'
     private readonly composerToolbarIconClass = 'hazelspam-dm-composer-toolbar-icon'
-    private readonly hostToolbarContainerSelector = '.icon-left-part'
+    private readonly composerFocusGuardSelector = [
+        `.${this.composerToolbarItemClass}`,
+        '.send-btn-wrapper',
+        '.emoticons-panel'
+    ].join(', ')
+    private readonly hostToolbarContainerSelectors = [
+        '#control-panel-ctnr-box .chat-main-row > .icon-right-part',
+        '.icon-left-part'
+    ] as const
     private readonly boundaryPunctuationRegex =
         /[\s,.;:!?，。！？；：、~～\-—()（）[\]【】{}<>《》"“”'‘’`]/
     private readonly composerLimitCounterRegex = /^\s*\d+\s*\/\s*(\d+)\s*$/
@@ -122,6 +139,7 @@ class DanmakuActionsModule extends BaseModule {
     private crybabyDraftCycle: ComposerDraft[] = []
     private composerToolbarRepeatBaseDraft: ComposerDraft | null = null
     private composerToolbarRepeatLastAppliedDraft: ComposerDraft | null = null
+    private fallbackComposerPanels = new WeakMap<HTMLTextAreaElement, NativeChatControlPanelVm>()
 
     private stopWaitingForDanmakuArea() {
         if (this.waitForDmAreaTimer === null) return
@@ -152,12 +170,12 @@ class DanmakuActionsModule extends BaseModule {
         this.composerToolbarRepeatLastAppliedDraft = null
     }
 
-    private isTextDanmakuItem(node: Node | null): node is HTMLElement {
+    private isSupportedDanmakuItem(node: Node | null): node is HTMLElement {
         if (!(node instanceof HTMLElement)) return false
         if (!node.classList.contains('chat-item')) return false
         if (!node.classList.contains('danmaku-item')) return false
         if (node.classList.contains('chat-emoticon') || node.classList.contains('bulge-emoticon')) {
-            return false
+            return this.createEmotionDanmakuPayload(node) !== null
         }
 
         return this.createDanmakuActionPayload(node) !== null
@@ -185,7 +203,7 @@ class DanmakuActionsModule extends BaseModule {
         }
 
         for (const node of this.pendingBindNodes) {
-            if (!document.contains(node) || !this.isTextDanmakuItem(node)) {
+            if (!document.contains(node) || !this.isSupportedDanmakuItem(node)) {
                 continue
             }
             this.bindDanmakuItem(node)
@@ -205,7 +223,7 @@ class DanmakuActionsModule extends BaseModule {
     }
 
     private queueDanmakuItem(node: HTMLElement) {
-        if (!this.config.enable || !this.isTextDanmakuItem(node)) {
+        if (!this.config.enable || !this.isSupportedDanmakuItem(node)) {
             return
         }
 
@@ -215,14 +233,14 @@ class DanmakuActionsModule extends BaseModule {
     private bindFromAddedNode(node: Node) {
         let hasPendingNode = false
 
-        if (this.isTextDanmakuItem(node)) {
+        if (this.isSupportedDanmakuItem(node)) {
             this.queueDanmakuItem(node)
             hasPendingNode = true
         }
 
         if (!(node instanceof HTMLElement)) return
         node.querySelectorAll<HTMLElement>('.chat-item.danmaku-item').forEach((item) => {
-            if (this.isTextDanmakuItem(item)) {
+            if (this.isSupportedDanmakuItem(item)) {
                 this.queueDanmakuItem(item)
                 hasPendingNode = true
             }
@@ -237,7 +255,7 @@ class DanmakuActionsModule extends BaseModule {
         if (!this.config.enable) return
         let hasPendingNode = false
         scope.querySelectorAll<HTMLElement>('.chat-item.danmaku-item').forEach((node) => {
-            if (this.isTextDanmakuItem(node)) {
+            if (this.isSupportedDanmakuItem(node)) {
                 this.queueDanmakuItem(node)
                 hasPendingNode = true
             }
@@ -261,6 +279,12 @@ class DanmakuActionsModule extends BaseModule {
             .forEach((element) => element.remove())
         this.crybabyToggleButton = null
         this.crybabyToggleActiveState = null
+        document
+            .querySelectorAll<HTMLElement>('.chat-input-ctnr[data-hazelspam-crybaby-active]')
+            .forEach((element) => delete element.dataset.hazelspamCrybabyActive)
+        document
+            .querySelectorAll<HTMLElement>('.chat-input-ctnr[data-hazelspam-composer-actions]')
+            .forEach((element) => delete element.dataset.hazelspamComposerActions)
         this.resetCrybabyDraftCycle()
         this.resetComposerToolbarRepeatState()
     }
@@ -334,6 +358,51 @@ class DanmakuActionsModule extends BaseModule {
         return node.querySelector<HTMLElement>('.danmaku-item-right')
     }
 
+    private isEmotionDanmakuItem(node: HTMLElement) {
+        return node.classList.contains('chat-emoticon') || node.classList.contains('bulge-emoticon')
+    }
+
+    private normalizeEmotionImageUrl(value: string) {
+        return value
+            .trim()
+            .replace(/@[^/?#]+(?=[?#]|$)/, '')
+            .replace(/[?#].*$/, '')
+    }
+
+    private createEmotionDanmakuPayload(node: HTMLElement): EmotionDanmakuPayload | null {
+        if (!this.isEmotionDanmakuItem(node)) return null
+
+        const imageUrl = node.dataset.image?.trim() ?? ''
+        const emotionText = node.dataset.danmaku?.trim() ?? ''
+        const normalizedImageUrl = this.normalizeEmotionImageUrl(imageUrl)
+        const packages = useBiliStore().emotionData
+        const flattenedItems = packages.flatMap((pkg) =>
+            pkg.emoticons.map((item) => ({ pkg, item }))
+        )
+        const matched =
+            flattenedItems.find(({ item }) => item.url === imageUrl) ??
+            flattenedItems.find(
+                ({ item }) =>
+                    normalizedImageUrl.length > 0 &&
+                    this.normalizeEmotionImageUrl(item.url) === normalizedImageUrl
+            ) ??
+            flattenedItems.find(({ item }) => item.emoji === emotionText)
+
+        if (!matched) return null
+
+        const sendAsText = matched.pkg.pkg_id === 100
+        const sendContent = sendAsText
+            ? matched.item.emoji.trim()
+            : matched.item.emoticon_unique.trim()
+        if (!sendContent) return null
+
+        return {
+            displayContent: emotionText || matched.item.emoji || matched.item.descript,
+            sendContent,
+            sendAsText
+        }
+    }
+
     private parsePositiveInteger(value: string | undefined): number {
         if (!value) return 0
         const parsed = Number.parseInt(value, 10)
@@ -360,10 +429,6 @@ class DanmakuActionsModule extends BaseModule {
 
     private normalizeMentionUname(value: string): string {
         return value.replace(/^@+/, '').trim()
-    }
-
-    private getTextLength(value: string): number {
-        return Array.from(value).length
     }
 
     private resolveCounterTextLimit(value: string | null | undefined): number {
@@ -415,11 +480,11 @@ class DanmakuActionsModule extends BaseModule {
             return Math.floor(storeLimit)
         }
 
-        return 40
+        return DEFAULT_DANMAKU_LENGTH_LIMIT
     }
 
     private isWithinComposerLengthLimit(textarea: HTMLTextAreaElement, value: string): boolean {
-        return this.getTextLength(value) <= this.resolveComposerLengthLimit(textarea)
+        return getDanmakuLength(value) <= this.resolveComposerLengthLimit(textarea)
     }
 
     private toComposerDraft(payload: DanmakuActionPayload): ComposerDraft {
@@ -453,9 +518,17 @@ class DanmakuActionsModule extends BaseModule {
         }
 
         const mentionPrefix = `@${replyUname}`
-        const bodyText = rawText.startsWith(mentionPrefix)
-            ? rawText.slice(mentionPrefix.length)
-            : rawText
+        if (!rawText.startsWith(mentionPrefix)) {
+            panel.clearAtInfo?.()
+            return {
+                bodyText: rawText,
+                replyMid: 0,
+                replyAttr: 0,
+                replyUname: '',
+                replayDmid: ''
+            }
+        }
+        const bodyText = rawText.slice(mentionPrefix.length)
 
         return {
             bodyText,
@@ -639,18 +712,39 @@ class DanmakuActionsModule extends BaseModule {
         )
     }
 
+    private getFallbackComposerPanel(textarea: HTMLTextAreaElement): NativeChatControlPanelVm {
+        const existing = this.fallbackComposerPanels.get(textarea)
+        if (existing) {
+            existing.chatInput = textarea.value
+            return existing
+        }
+
+        const panel: NativeChatControlPanelVm = {
+            atUserName: '',
+            tempAtUserName: '',
+            atUid: 0,
+            atReplyDmId: '',
+            atIsMystery: false,
+            chatInput: textarea.value,
+            clearAtInfo: () => {
+                panel.atUserName = ''
+                panel.tempAtUserName = ''
+                panel.atUid = 0
+                panel.atReplyDmId = ''
+                panel.atIsMystery = false
+            }
+        }
+        this.fallbackComposerPanels.set(textarea, panel)
+        return panel
+    }
+
     private getNativeComposerContext(): NativeComposerContext | null {
         if (typeof document === 'undefined') return null
         const panelElement = document.querySelector<HTMLElement>('.chat-control-panel') as
             | (HTMLElement & { __vue__?: unknown })
             | null
-        if (!panelElement || !this.isNativeChatControlPanelVm(panelElement.__vue__)) {
-            return null
-        }
-
-        const panel = panelElement.__vue__
         const closestContainer =
-            typeof panelElement.closest === 'function'
+            panelElement && typeof panelElement.closest === 'function'
                 ? panelElement.closest<HTMLElement>('.chat-input-ctnr')
                 : null
         const scopedContainer =
@@ -663,25 +757,32 @@ class DanmakuActionsModule extends BaseModule {
             (typeof textarea?.closest === 'function'
                 ? textarea.closest<HTMLElement>('.chat-input-ctnr')
                 : null) ??
-            panelElement
+            panelElement ??
+            document.body
 
         if (!textarea) return null
-        const sendButton = this.findNativeSendButton(container)
-        if (!sendButton) return null
-
+        const nativePanel = this.isNativeChatControlPanelVm(panelElement?.__vue__)
+            ? panelElement.__vue__
+            : null
         return {
-            panel,
+            panel: nativePanel ?? this.getFallbackComposerPanel(textarea),
+            isNativePanel: nativePanel !== null,
             textarea,
-            sendButton,
+            sendControl: this.findNativeSendControl(container),
             container
         }
     }
 
-    private findNativeSendButton(scope: ParentNode): HTMLButtonElement | null {
+    private findNativeSendControl(scope: ParentNode): HTMLElement | null {
         const queryRoot =
             typeof (scope as { querySelectorAll?: unknown }).querySelectorAll === 'function'
                 ? scope
                 : document
+        const wrapper = queryRoot.querySelector<HTMLElement>('.send-btn-wrapper')
+        if (wrapper) {
+            return wrapper
+        }
+
         const candidates = Array.from(queryRoot.querySelectorAll<HTMLButtonElement>('button'))
         const textMatched = candidates.find((button) => button.textContent?.trim() === '发送')
         if (textMatched) {
@@ -697,10 +798,27 @@ class DanmakuActionsModule extends BaseModule {
             return sendLike
         }
 
+        const fallbackWrapper = document.querySelector<HTMLElement>(
+            '.control-panel-ctnr .send-btn-wrapper'
+        )
+        if (fallbackWrapper) {
+            return fallbackWrapper
+        }
+
         return (
-            Array.from(
-                document.querySelectorAll<HTMLButtonElement>('.control-panel-ctnr button')
-            ).find((button) => button.textContent?.trim() === '发送') ?? null
+            Array.from(document.querySelectorAll<HTMLElement>('.control-panel-ctnr button')).find(
+                (button) => button.textContent?.trim() === '发送'
+            ) ?? null
+        )
+    }
+
+    private isNativeSendControlDisabled(control: HTMLElement) {
+        const nativeDisabled =
+            'disabled' in control && Boolean((control as HTMLButtonElement).disabled)
+        return (
+            nativeDisabled ||
+            control.getAttribute?.('aria-disabled') === 'true' ||
+            control.classList?.contains('disabled') === true
         )
     }
 
@@ -751,6 +869,12 @@ class DanmakuActionsModule extends BaseModule {
         return true
     }
 
+    private focusComposerAtTextEnd(textarea: HTMLTextAreaElement) {
+        textarea.focus({ preventScroll: true })
+        const textEnd = textarea.value.length
+        textarea.setSelectionRange(textEnd, textEnd)
+    }
+
     private appendDraftToComposer(incomingDraft: ComposerDraft): boolean {
         const context = this.getNativeComposerContext()
         if (!context) {
@@ -761,7 +885,10 @@ class DanmakuActionsModule extends BaseModule {
 
         const currentDraft = this.readComposerDraft(context.panel, context.textarea)
         const mergedDraft = this.mergeDraftForAppend(currentDraft, incomingDraft)
-        return this.applyComposerDraft(context, mergedDraft)
+        if (!this.applyComposerDraft(context, mergedDraft)) return false
+
+        this.focusComposerAtTextEnd(context.textarea)
+        return true
     }
 
     private resolveComposerToolbarRepeatBaseDraft(currentDraft: ComposerDraft): ComposerDraft {
@@ -974,7 +1101,7 @@ class DanmakuActionsModule extends BaseModule {
                     ...baseDraft,
                     bodyText
                 }
-                return this.getTextLength(this.renderComposerDraft(draft)) <= maxLength
+                return getDanmakuLength(this.renderComposerDraft(draft)) <= maxLength
             })
 
         const finalBodyCycle =
@@ -1131,14 +1258,47 @@ class DanmakuActionsModule extends BaseModule {
         if (this.nativeComposerListenersBound) return
         this.nativeComposerListenersBound = true
         document.addEventListener('click', this.handleNativeSendClickCapture, true)
+        document.addEventListener(
+            'mousedown',
+            this.handleNativeComposerActionMouseDownCapture,
+            true
+        )
         document.addEventListener('keydown', this.handleNativeSendKeydownCapture, true)
+        document.addEventListener('input', this.handleNativeComposerInput, true)
     }
 
     private unbindNativeComposerListeners() {
         if (!this.nativeComposerListenersBound) return
         this.nativeComposerListenersBound = false
         document.removeEventListener('click', this.handleNativeSendClickCapture, true)
+        document.removeEventListener(
+            'mousedown',
+            this.handleNativeComposerActionMouseDownCapture,
+            true
+        )
         document.removeEventListener('keydown', this.handleNativeSendKeydownCapture, true)
+        document.removeEventListener('input', this.handleNativeComposerInput, true)
+    }
+
+    private readonly handleNativeComposerActionMouseDownCapture = (event: Event) => {
+        if (!this.config.enable) return
+
+        const target = event.target
+        if (!(target instanceof Element)) return
+
+        const composerHost = target.closest<HTMLElement>('.chat-input-ctnr')
+        const actionTarget = target.closest<HTMLElement>(this.composerFocusGuardSelector)
+        if (!composerHost || !actionTarget || !composerHost.contains(actionTarget)) return
+
+        event.preventDefault()
+    }
+
+    private readonly handleNativeComposerInput = (event: Event) => {
+        const target = event.target
+        if (!(target instanceof HTMLTextAreaElement) || !target.matches('textarea.chat-input')) {
+            return
+        }
+        this.updateComposerToolbarState()
     }
 
     private readonly handleNativeSendClickCapture = (event: Event) => {
@@ -1147,7 +1307,11 @@ class DanmakuActionsModule extends BaseModule {
         if (!context) return
 
         const target = event.target
-        if (!(target instanceof Node) || !context.sendButton.contains(target)) {
+        if (
+            !context.sendControl ||
+            !(target instanceof Node) ||
+            !context.sendControl.contains(target)
+        ) {
             return
         }
 
@@ -1225,7 +1389,11 @@ class DanmakuActionsModule extends BaseModule {
         }
 
         const context = this.getNativeComposerContext()
-        if (!context || context.sendButton.disabled) {
+        if (
+            !context?.isNativePanel ||
+            !context.sendControl ||
+            this.isNativeSendControlDisabled(context.sendControl)
+        ) {
             return false
         }
 
@@ -1250,7 +1418,7 @@ class DanmakuActionsModule extends BaseModule {
 
         this.internalSendGuard = true
         try {
-            context.sendButton.click()
+            context.sendControl.click()
         } finally {
             window.setTimeout(() => {
                 this.internalSendGuard = false
@@ -1296,7 +1464,9 @@ class DanmakuActionsModule extends BaseModule {
     }
 
     private getHostToolbarMountPoint() {
-        const host = document.querySelector<HTMLElement>(this.hostToolbarContainerSelector)
+        const host = this.hostToolbarContainerSelectors
+            .map((selector) => document.querySelector<HTMLElement>(selector))
+            .find((element): element is HTMLElement => Boolean(element))
         if (!host) return null
 
         const appButton = host.querySelector<HTMLButtonElement>(`.${APP_HOST_BUTTON_CLASS}`)
@@ -1305,7 +1475,10 @@ class DanmakuActionsModule extends BaseModule {
         return {
             host,
             appButton,
-            appButtonItem
+            appButtonItem,
+            composerHost: document.querySelector<HTMLElement>('.chat-input-ctnr'),
+            composerActionsAnchor:
+                document.querySelector<HTMLElement>('.chat-input-ctnr .emoticons-panel') ?? null
         }
     }
 
@@ -1355,7 +1528,9 @@ class DanmakuActionsModule extends BaseModule {
             .querySelectorAll<HTMLButtonElement>(`.${this.composerToolbarButtonClass}`)
             .forEach((button) => {
                 button.classList.add(APP_HOST_TOOLBAR_BUTTON_CLASS)
-                button.ariaLabel = title
+                if (button.ariaLabel !== title) {
+                    button.ariaLabel = title
+                }
                 this.stripHostToolbarButtonInlineStyles(button)
             })
     }
@@ -1392,20 +1567,17 @@ class DanmakuActionsModule extends BaseModule {
         }
     }
 
-    private mountHostToolbarItems(
+    private mountHostToolbarItemsBefore(
         host: HTMLElement,
-        insertAfter: Element,
+        insertBefore: Element,
         items: HTMLDivElement[]
     ) {
-        let previousElement: Element = insertAfter
-        for (const item of items) {
-            const isMountedInHost = item.parentElement === host
-            const hasExpectedOrder = previousElement.nextElementSibling === item
-            if (!isMountedInHost || !hasExpectedOrder) {
-                const referenceNode = previousElement.nextElementSibling
-                host.insertBefore(item, referenceNode)
+        let nextElement: Element = insertBefore
+        for (const item of [...items].reverse()) {
+            if (item.parentElement !== host || item.nextElementSibling !== nextElement) {
+                host.insertBefore(item, nextElement)
             }
-            previousElement = item
+            nextElement = item
         }
     }
 
@@ -1414,19 +1586,39 @@ class DanmakuActionsModule extends BaseModule {
 
         const mountPoint = this.getHostToolbarMountPoint()
         if (!mountPoint) return
-        const insertAfter = mountPoint.appButtonItem
-        if (!insertAfter) return
+        const textarea =
+            mountPoint.composerHost?.querySelector<HTMLTextAreaElement>('textarea.chat-input')
+        if (textarea && textarea.placeholder !== this.nativeComposerPlaceholder) {
+            textarea.placeholder = this.nativeComposerPlaceholder
+        }
+        const appButtonItem = mountPoint.appButtonItem
+        if (!appButtonItem) return
+        if (mountPoint.composerHost) {
+            mountPoint.composerHost.dataset.hazelspamComposerActions =
+                mountPoint.composerHost.querySelector('.send-btn-wrapper') ? 'stacked' : 'inline'
+        }
 
         if (this.composerToolbarItems.length > 0) {
             this.composerToolbarItems.forEach(({ root, button }) => {
                 this.normalizeComposerToolbarItemElement(root, button.ariaLabel || '')
             })
-            this.mountHostToolbarItems(
-                mountPoint.host,
-                insertAfter,
-                this.composerToolbarItems.map(({ root }) => root)
-            )
+            const [crybabyItem, repeatItem, clearItem] = this.composerToolbarItems
+            if (
+                crybabyItem &&
+                (crybabyItem.root.parentElement !== mountPoint.host ||
+                    crybabyItem.root.nextElementSibling !== appButtonItem)
+            ) {
+                mountPoint.host.insertBefore(crybabyItem.root, appButtonItem)
+            }
+            if (mountPoint.composerHost && mountPoint.composerActionsAnchor) {
+                this.mountHostToolbarItemsBefore(
+                    mountPoint.composerHost,
+                    mountPoint.composerActionsAnchor,
+                    [repeatItem, clearItem].flatMap((item) => (item ? [item.root] : []))
+                )
+            }
             this.syncHostToolbarColor()
+            this.updateComposerToolbarState()
             return
         }
 
@@ -1449,6 +1641,7 @@ class DanmakuActionsModule extends BaseModule {
             }
         )
         crybabyItem.button.dataset.hazelspamToolbarAction = 'crybaby'
+        crybabyItem.root.dataset.hazelspamToolbarAction = 'crybaby'
 
         const repeatItem = this.createHostToolbarItem(
             TOOLBAR_REPEAT_SVG,
@@ -1459,29 +1652,54 @@ class DanmakuActionsModule extends BaseModule {
             }
         )
         repeatItem.button.dataset.hazelspamToolbarAction = 'repeat'
+        repeatItem.root.dataset.hazelspamToolbarAction = 'repeat'
 
         const clearItem = this.createHostToolbarItem(TOOLBAR_CLEAR_SVG, '清空输入框', (event) => {
             event.stopPropagation()
             this.clearComposerInput()
         })
         clearItem.button.dataset.hazelspamToolbarAction = 'clear'
+        clearItem.root.dataset.hazelspamToolbarAction = 'clear'
 
         this.composerToolbarItems = [crybabyItem, repeatItem, clearItem]
-        this.mountHostToolbarItems(
-            mountPoint.host,
-            insertAfter,
-            this.composerToolbarItems.map(({ root }) => root)
-        )
+        mountPoint.host.insertBefore(crybabyItem.root, appButtonItem)
+        if (mountPoint.composerHost && mountPoint.composerActionsAnchor) {
+            this.mountHostToolbarItemsBefore(
+                mountPoint.composerHost,
+                mountPoint.composerActionsAnchor,
+                [repeatItem.root, clearItem.root]
+            )
+        }
 
         this.crybabyToggleButton = crybabyItem.button
         this.updateCrybabyToggleState()
+        this.updateComposerToolbarState()
         this.syncHostToolbarColor()
     }
 
+    private updateComposerToolbarState() {
+        const context = this.getNativeComposerContext()
+        const hasDraft = Boolean(
+            context && this.canDraftBeSent(this.readComposerDraft(context.panel, context.textarea))
+        )
+        const repeatButton = this.composerToolbarItems[1]?.button
+        const clearButton = this.composerToolbarItems[2]?.button
+        if (repeatButton) repeatButton.disabled = !hasDraft
+        if (clearButton) clearButton.disabled = !hasDraft
+    }
+
     private updateCrybabyToggleState() {
-        if (!this.crybabyToggleButton) return
         const active = Boolean(this.config.crybabyEnabled)
-        this.crybabyToggleButton.setAttribute('aria-pressed', String(active))
+        const activeValue = String(active)
+        document.querySelectorAll<HTMLElement>('.chat-input-ctnr').forEach((element) => {
+            if (element.dataset.hazelspamCrybabyActive !== activeValue) {
+                element.dataset.hazelspamCrybabyActive = activeValue
+            }
+        })
+        if (!this.crybabyToggleButton) return
+        if (this.crybabyToggleButton.getAttribute('aria-pressed') !== activeValue) {
+            this.crybabyToggleButton.setAttribute('aria-pressed', activeValue)
+        }
         if (
             this.crybabyToggleActiveState === active &&
             this.crybabyToggleButton.querySelector(`.${this.composerToolbarIconClass}`)
@@ -1511,6 +1729,7 @@ class DanmakuActionsModule extends BaseModule {
             if (!this.config.enable) return
             this.mountComposerToolbar()
             this.updateCrybabyToggleState()
+            this.updateComposerToolbarState()
             this.syncHostToolbarColor()
         }, 500)
     }
@@ -1563,6 +1782,11 @@ class DanmakuActionsModule extends BaseModule {
     }
 
     private renderDirectly(node: HTMLElement) {
+        if (this.isEmotionDanmakuItem(node)) {
+            this.renderEmotionDirectly(node)
+            return
+        }
+
         const payload = this.createDanmakuActionPayload(node)
         if (!payload) return
 
@@ -1577,6 +1801,7 @@ class DanmakuActionsModule extends BaseModule {
             e.stopPropagation()
             void this.copyPayloadToClipboardAndComposer(payload)
         })
+        copyButton.addEventListener('mousedown', (event) => event.preventDefault())
 
         const repeatButton = this.createInlineActionButton(INLINE_REPEAT_SVG, '弹幕 +1', (e) => {
             e.stopPropagation()
@@ -1585,6 +1810,74 @@ class DanmakuActionsModule extends BaseModule {
 
         btnContainer.append(copyButton, repeatButton)
         msgEle.after(btnContainer)
+    }
+
+    private renderEmotionDirectly(node: HTMLElement) {
+        const payload = this.createEmotionDanmakuPayload(node)
+        if (!payload) return
+
+        const msgEle = this.getDanmakuMessageElement(node)
+        if (!msgEle || node.querySelector(`.${this.actionGroupClass}`)) return
+
+        const btnContainer = document.createElement('div')
+        btnContainer.classList.add(this.actionGroupClass)
+        const repeatButton = this.createInlineActionButton(
+            INLINE_REPEAT_SVG,
+            '表情弹幕 +1',
+            (e) => {
+                e.stopPropagation()
+                void this.dmRepeatEmotion(payload)
+            }
+        )
+
+        btnContainer.append(repeatButton)
+        msgEle.after(btnContainer)
+    }
+
+    private async dmRepeatEmotion(payload: EmotionDanmakuPayload) {
+        const roomid = useBiliStore().bilibiliLive?.ROOMID
+        const { notification } = useDiscreteAPI(['notification'])
+        if (!roomid) {
+            notification.error({
+                title: '发送失败',
+                content: '未获取到直播间信息，请刷新页面重试。',
+                closable: false,
+                duration: 3000
+            })
+            return
+        }
+
+        try {
+            const response = payload.sendAsText
+                ? await BILIAPI.sendMsg(payload.sendContent, roomid)
+                : await BILIAPI.sendEmotion(payload.sendContent, roomid)
+            if (response.code === 0) {
+                this.logger.log(`表情弹幕 ${payload.displayContent} 发送成功`, response)
+                notification.success({
+                    title: '发送成功',
+                    content: `内容：${payload.displayContent}`,
+                    closable: false,
+                    duration: 2500
+                })
+                return
+            }
+
+            this.logger.error(`表情弹幕 ${payload.displayContent} 发送失败`, response)
+            notification.error({
+                title: String(response.message ?? '发送失败'),
+                content: `内容：${payload.displayContent}`,
+                closable: false,
+                duration: 3000
+            })
+        } catch (error) {
+            this.logger.error(`表情弹幕 ${payload.displayContent} 发送失败`, error)
+            notification.error({
+                title: '发送失败',
+                content: `内容：${payload.displayContent}`,
+                closable: false,
+                duration: 3000
+            })
+        }
     }
 
     private async dmRepeat(_sourceNode: HTMLElement | null, payload: DanmakuActionPayload) {

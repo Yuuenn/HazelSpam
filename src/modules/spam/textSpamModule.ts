@@ -2,6 +2,7 @@ import _ from 'lodash'
 import { BILIAPI } from '@/utils/bili'
 import { useDiscreteAPI } from '@/utils/ui'
 import { useBiliStore } from '@/stores/useBiliStore'
+import { sliceDanmakuByLength, splitDanmakuByLength } from '@/utils/danmakuLength'
 import BaseModule from '../BaseModule'
 
 interface SpamConfig {
@@ -26,8 +27,7 @@ class TextSpamModule extends BaseModule {
     }
 
     private sliceMsg(msg: string, maxLength: number): string[] {
-        if (msg.length <= maxLength) return [msg]
-        return msg.match(new RegExp(`.{1,${maxLength}}`, 'g')) || []
+        return splitDanmakuByLength(msg, maxLength)
     }
 
     private clampMessageCharLimit(messageCharLimit: number): number {
@@ -47,7 +47,7 @@ class TextSpamModule extends BaseModule {
             .split(/\r?\n/)
             .map((line) => line.trim())
             .filter((line) => line.length > 0)
-            .map((line) => line.slice(0, messageCharLimit))
+            .map((line) => sliceDanmakuByLength(line, messageCharLimit))
             .filter((line) => line.length > 0)
     }
 
