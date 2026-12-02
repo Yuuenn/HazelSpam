@@ -16,6 +16,7 @@ import {
     TOOLBAR_REPEAT_SVG
 } from '@/constants/danmakuActionIcons'
 import BaseModule from '@/modules/BaseModule'
+import { DEFAULT_DANMAKU_LENGTH_LIMIT, getDanmakuLength } from '@/utils/danmakuLength'
 
 const INLINE_COPY_SVG = `
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
@@ -42,6 +43,12 @@ interface DanmakuActionPayload {
     replyAttr: number
     replyUname: string
     replayDmid: string
+}
+
+interface EmotionDanmakuPayload {
+    displayContent: string
+    sendContent: string
+    sendAsText: boolean
 }
 
 interface NativeChatControlPanelVm {
@@ -163,12 +170,12 @@ class DanmakuActionsModule extends BaseModule {
         this.composerToolbarRepeatLastAppliedDraft = null
     }
 
-    private isTextDanmakuItem(node: Node | null): node is HTMLElement {
+    private isSupportedDanmakuItem(node: Node | null): node is HTMLElement {
         if (!(node instanceof HTMLElement)) return false
         if (!node.classList.contains('chat-item')) return false
         if (!node.classList.contains('danmaku-item')) return false
         if (node.classList.contains('chat-emoticon') || node.classList.contains('bulge-emoticon')) {
-            return false
+            return this.createEmotionDanmakuPayload(node) !== null
         }
 
         return this.createDanmakuActionPayload(node) !== null
@@ -196,7 +203,7 @@ class DanmakuActionsModule extends BaseModule {
         }
 
         for (const node of this.pendingBindNodes) {
-            if (!document.contains(node) || !this.isTextDanmakuItem(node)) {
+            if (!document.contains(node) || !this.isSupportedDanmakuItem(node)) {
                 continue
             }
             this.bindDanmakuItem(node)
@@ -216,7 +223,7 @@ class DanmakuActionsModule extends BaseModule {
     }
 
     private queueDanmakuItem(node: HTMLElement) {
-        if (!this.config.enable || !this.isTextDanmakuItem(node)) {
+        if (!this.config.enable || !this.isSupportedDanmakuItem(node)) {
             return
         }
 
@@ -226,14 +233,14 @@ class DanmakuActionsModule extends BaseModule {
     private bindFromAddedNode(node: Node) {
         let hasPendingNode = false
 
-        if (this.isTextDanmakuItem(node)) {
+        if (this.isSupportedDanmakuItem(node)) {
             this.queueDanmakuItem(node)
             hasPendingNode = true
         }
 
         if (!(node instanceof HTMLElement)) return
         node.querySelectorAll<HTMLElement>('.chat-item.danmaku-item').forEach((item) => {
-            if (this.isTextDanmakuItem(item)) {
+            if (this.isSupportedDanmakuItem(item)) {
                 this.queueDanmakuItem(item)
                 hasPendingNode = true
             }
@@ -248,7 +255,7 @@ class DanmakuActionsModule extends BaseModule {
         if (!this.config.enable) return
         let hasPendingNode = false
         scope.querySelectorAll<HTMLElement>('.chat-item.danmaku-item').forEach((node) => {
-            if (this.isTextDanmakuItem(node)) {
+            if (this.isSupportedDanmakuItem(node)) {
                 this.queueDanmakuItem(node)
                 hasPendingNode = true
             }
@@ -351,6 +358,51 @@ class DanmakuActionsModule extends BaseModule {
         return node.querySelector<HTMLElement>('.danmaku-item-right')
     }
 
+    private isEmotionDanmakuItem(node: HTMLElement) {
+        return node.classList.contains('chat-emoticon') || node.classList.contains('bulge-emoticon')
+    }
+
+    private normalizeEmotionImageUrl(value: string) {
+        return value
+            .trim()
+            .replace(/@[^/?#]+(?=[?#]|$)/, '')
+            .replace(/[?#].*$/, '')
+    }
+
+    private createEmotionDanmakuPayload(node: HTMLElement): EmotionDanmakuPayload | null {
+        if (!this.isEmotionDanmakuItem(node)) return null
+
+        const imageUrl = node.dataset.image?.trim() ?? ''
+        const emotionText = node.dataset.danmaku?.trim() ?? ''
+        const normalizedImageUrl = this.normalizeEmotionImageUrl(imageUrl)
+        const packages = useBiliStore().emotionData
+        const flattenedItems = packages.flatMap((pkg) =>
+            pkg.emoticons.map((item) => ({ pkg, item }))
+        )
+        const matched =
+            flattenedItems.find(({ item }) => item.url === imageUrl) ??
+            flattenedItems.find(
+                ({ item }) =>
+                    normalizedImageUrl.length > 0 &&
+                    this.normalizeEmotionImageUrl(item.url) === normalizedImageUrl
+            ) ??
+            flattenedItems.find(({ item }) => item.emoji === emotionText)
+
+        if (!matched) return null
+
+        const sendAsText = matched.pkg.pkg_id === 100
+        const sendContent = sendAsText
+            ? matched.item.emoji.trim()
+            : matched.item.emoticon_unique.trim()
+        if (!sendContent) return null
+
+        return {
+            displayContent: emotionText || matched.item.emoji || matched.item.descript,
+            sendContent,
+            sendAsText
+        }
+    }
+
     private parsePositiveInteger(value: string | undefined): number {
         if (!value) return 0
         const parsed = Number.parseInt(value, 10)
@@ -377,10 +429,6 @@ class DanmakuActionsModule extends BaseModule {
 
     private normalizeMentionUname(value: string): string {
         return value.replace(/^@+/, '').trim()
-    }
-
-    private getTextLength(value: string): number {
-        return Array.from(value).length
     }
 
     private resolveCounterTextLimit(value: string | null | undefined): number {
@@ -432,11 +480,11 @@ class DanmakuActionsModule extends BaseModule {
             return Math.floor(storeLimit)
         }
 
-        return 40
+        return DEFAULT_DANMAKU_LENGTH_LIMIT
     }
 
     private isWithinComposerLengthLimit(textarea: HTMLTextAreaElement, value: string): boolean {
-        return this.getTextLength(value) <= this.resolveComposerLengthLimit(textarea)
+        return getDanmakuLength(value) <= this.resolveComposerLengthLimit(textarea)
     }
 
     private toComposerDraft(payload: DanmakuActionPayload): ComposerDraft {
@@ -1053,7 +1101,7 @@ class DanmakuActionsModule extends BaseModule {
                     ...baseDraft,
                     bodyText
                 }
-                return this.getTextLength(this.renderComposerDraft(draft)) <= maxLength
+                return getDanmakuLength(this.renderComposerDraft(draft)) <= maxLength
             })
 
         const finalBodyCycle =
@@ -1734,6 +1782,11 @@ class DanmakuActionsModule extends BaseModule {
     }
 
     private renderDirectly(node: HTMLElement) {
+        if (this.isEmotionDanmakuItem(node)) {
+            this.renderEmotionDirectly(node)
+            return
+        }
+
         const payload = this.createDanmakuActionPayload(node)
         if (!payload) return
 
@@ -1757,6 +1810,74 @@ class DanmakuActionsModule extends BaseModule {
 
         btnContainer.append(copyButton, repeatButton)
         msgEle.after(btnContainer)
+    }
+
+    private renderEmotionDirectly(node: HTMLElement) {
+        const payload = this.createEmotionDanmakuPayload(node)
+        if (!payload) return
+
+        const msgEle = this.getDanmakuMessageElement(node)
+        if (!msgEle || node.querySelector(`.${this.actionGroupClass}`)) return
+
+        const btnContainer = document.createElement('div')
+        btnContainer.classList.add(this.actionGroupClass)
+        const repeatButton = this.createInlineActionButton(
+            INLINE_REPEAT_SVG,
+            '表情弹幕 +1',
+            (e) => {
+                e.stopPropagation()
+                void this.dmRepeatEmotion(payload)
+            }
+        )
+
+        btnContainer.append(repeatButton)
+        msgEle.after(btnContainer)
+    }
+
+    private async dmRepeatEmotion(payload: EmotionDanmakuPayload) {
+        const roomid = useBiliStore().bilibiliLive?.ROOMID
+        const { notification } = useDiscreteAPI(['notification'])
+        if (!roomid) {
+            notification.error({
+                title: '发送失败',
+                content: '未获取到直播间信息，请刷新页面重试。',
+                closable: false,
+                duration: 3000
+            })
+            return
+        }
+
+        try {
+            const response = payload.sendAsText
+                ? await BILIAPI.sendMsg(payload.sendContent, roomid)
+                : await BILIAPI.sendEmotion(payload.sendContent, roomid)
+            if (response.code === 0) {
+                this.logger.log(`表情弹幕 ${payload.displayContent} 发送成功`, response)
+                notification.success({
+                    title: '发送成功',
+                    content: `内容：${payload.displayContent}`,
+                    closable: false,
+                    duration: 2500
+                })
+                return
+            }
+
+            this.logger.error(`表情弹幕 ${payload.displayContent} 发送失败`, response)
+            notification.error({
+                title: String(response.message ?? '发送失败'),
+                content: `内容：${payload.displayContent}`,
+                closable: false,
+                duration: 3000
+            })
+        } catch (error) {
+            this.logger.error(`表情弹幕 ${payload.displayContent} 发送失败`, error)
+            notification.error({
+                title: '发送失败',
+                content: `内容：${payload.displayContent}`,
+                closable: false,
+                duration: 3000
+            })
+        }
     }
 
     private async dmRepeat(_sourceNode: HTMLElement | null, payload: DanmakuActionPayload) {

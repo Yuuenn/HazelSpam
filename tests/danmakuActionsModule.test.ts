@@ -4,6 +4,7 @@ import { sanitizeModuleConfig } from '@/utils/storage/schema'
 
 const {
     sendMsgMock,
+    sendEmotionMock,
     notificationSuccessMock,
     notificationErrorMock,
     notificationInfoMock,
@@ -15,6 +16,7 @@ const {
     biliStoreState
 } = vi.hoisted(() => ({
     sendMsgMock: vi.fn(),
+    sendEmotionMock: vi.fn(),
     notificationSuccessMock: vi.fn(),
     notificationErrorMock: vi.fn(),
     notificationInfoMock: vi.fn(),
@@ -31,6 +33,7 @@ const {
     biliStoreState: {
         current: null as {
             bilibiliLive: { ROOMID: number } | null
+            emotionData: unknown[]
         } | null
     }
 }))
@@ -45,7 +48,8 @@ vi.mock('@/stores/useBiliStore', () => ({
 
 vi.mock('@/utils/bili', () => ({
     BILIAPI: {
-        sendMsg: sendMsgMock
+        sendMsg: sendMsgMock,
+        sendEmotion: sendEmotionMock
     }
 }))
 
@@ -79,6 +83,12 @@ interface DanmakuActionPayload {
     replayDmid: string
 }
 
+interface EmotionDanmakuPayload {
+    displayContent: string
+    sendContent: string
+    sendAsText: boolean
+}
+
 interface DanmakuActionsModuleTestAccess {
     createDanmakuActionPayload(node: DanmakuNodeMock): DanmakuActionPayload | null
     createCrybabyDraft(
@@ -102,6 +112,18 @@ interface DanmakuActionsModuleTestAccess {
     handleNativeComposerActionMouseDownCapture(event: Event): void
     dmCopy(msg: string): Promise<void>
     dmRepeat(sourceNode: HTMLElement | null, payload: DanmakuActionPayload): Promise<void>
+    createEmotionDanmakuPayload(node: EmotionDanmakuNodeMock): EmotionDanmakuPayload | null
+    dmRepeatEmotion(payload: EmotionDanmakuPayload): Promise<void>
+}
+
+interface EmotionDanmakuNodeMock {
+    classList: {
+        contains: (className: string) => boolean
+    }
+    dataset: {
+        danmaku?: string
+        image?: string
+    }
 }
 
 interface DanmakuMentionElementMock {
@@ -368,6 +390,8 @@ const setupNativeComposerHarness = (
 describe('DanmakuActionsModule', () => {
     beforeEach(() => {
         sendMsgMock.mockResolvedValue({ code: 0 })
+        sendEmotionMock.mockReset()
+        sendEmotionMock.mockResolvedValue({ code: 0 })
         notificationSuccessMock.mockReset()
         notificationErrorMock.mockReset()
         notificationInfoMock.mockReset()
@@ -382,7 +406,8 @@ describe('DanmakuActionsModule', () => {
             emitter: mitt()
         }
         biliStoreState.current = {
-            bilibiliLive: { ROOMID: 1001 }
+            bilibiliLive: { ROOMID: 1001 },
+            emotionData: []
         }
 
         vi.stubGlobal('navigator', {
@@ -474,6 +499,45 @@ describe('DanmakuActionsModule', () => {
             0,
             ''
         )
+    })
+
+    it('resolves an inline emotion by image url and repeats it through the emotion API', async () => {
+        biliStoreState.current!.emotionData = [
+            {
+                pkg_id: 1,
+                emoticons: [
+                    {
+                        emoji: '呃呃',
+                        descript: '呃呃',
+                        emoticon_unique: '[官方表情_呃呃]',
+                        url: 'https://example.com/emotion.png'
+                    }
+                ]
+            }
+        ]
+        const node: EmotionDanmakuNodeMock = {
+            classList: {
+                contains: (className) =>
+                    className === 'chat-emoticon' || className === 'bulge-emoticon'
+            },
+            dataset: {
+                danmaku: '呃呃',
+                image: 'https://example.com/emotion.png@80w.webp'
+            }
+        }
+        const module = new DanmakuActionsModule('DanmakuActionsTest')
+        const access = module as unknown as DanmakuActionsModuleTestAccess
+
+        const payload = access.createEmotionDanmakuPayload(node)
+        expect(payload).toEqual({
+            displayContent: '呃呃',
+            sendContent: '[官方表情_呃呃]',
+            sendAsText: false
+        })
+
+        await access.dmRepeatEmotion(payload!)
+
+        expect(sendEmotionMock).toHaveBeenCalledWith('[官方表情_呃呃]', 1001)
     })
 
     it('does not send structured @ when the message has no extra body text', async () => {

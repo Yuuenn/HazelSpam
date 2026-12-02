@@ -8,6 +8,7 @@ import { useBiliStore } from '@/stores/useBiliStore'
 import { useModuleStore } from '@/stores/useModuleStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { useDiscreteAPI } from '@/utils/ui'
+import { DEFAULT_DANMAKU_LENGTH_LIMIT, getDanmakuLength } from '@/utils/danmakuLength'
 
 interface NativeChatControlPanelVm {
     atUserName: string
@@ -47,7 +48,7 @@ export type CrybabyEditorAction = {
     onDisabledClick?: () => void
 }
 
-const DEFAULT_COMPOSER_LIMIT = 40
+const DEFAULT_COMPOSER_LIMIT = DEFAULT_DANMAKU_LENGTH_LIMIT
 const boundaryPunctuationRegex = /[\s,.;:!?，。！？；：、~～\-—()（）[\]【】{}<>《》"“”'‘’`]/
 const crybabySuffixCandidates = ['.', ',', ';', ':', '-'] as const
 const composerLimitCounterRegex = /^\s*\d+\s*\/\s*(\d+)\s*$/
@@ -55,8 +56,6 @@ const SEND_LOCK_DURATION_MS = 1000
 const SEND_LOCK_TOAST_COOLDOWN_MS = 900
 
 const normalizeMentionUname = (value: string) => value.replace(/^@+/, '').trim()
-
-const getTextLength = (value: string) => Array.from(value).length
 
 const parsePositiveInteger = (value: string | undefined): number => {
     if (!value) return 0
@@ -391,7 +390,7 @@ export const useCrybabyView = () => {
         () => biliStore.emotionData.find((item) => item.pkg_id === 100)?.emoticons ?? []
     )
 
-    const composerCharacterCount = computed(() => getTextLength(composerText.value))
+    const composerCharacterCount = computed(() => getDanmakuLength(composerText.value))
 
     const syncComposerTextFromNative = (value: string) => {
         if (composerText.value === value) {
@@ -651,7 +650,7 @@ export const useCrybabyView = () => {
                     ...baseDraft,
                     bodyText
                 }
-                return getTextLength(renderComposerDraft(draft)) <= maxLength
+                return getDanmakuLength(renderComposerDraft(draft)) <= maxLength
             })
 
         const finalBodyCycle =
@@ -708,7 +707,7 @@ export const useCrybabyView = () => {
         const nextText = renderComposerDraft(draft)
         const limit = resolveComposerLengthLimit(context.textarea, biliStore.danmakuLengthLimit)
 
-        if (getTextLength(nextText) > limit) {
+        if (getDanmakuLength(nextText) > limit) {
             notification.error({
                 title: overflowTitle,
                 content: `内容超出字符数上限 (${limit})`,
@@ -844,7 +843,7 @@ export const useCrybabyView = () => {
             biliStore.danmakuLengthLimit,
             context.container
         )
-        if (getTextLength(nextValue) > limit) {
+        if (getDanmakuLength(nextValue) > limit) {
             notification.error({
                 title: '插入表情失败',
                 content: `内容超出字符数上限 (${limit})`,

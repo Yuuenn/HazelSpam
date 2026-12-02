@@ -90,4 +90,24 @@ describe('TextSpamModule', () => {
 
         module.stop()
     })
+
+    it('truncates each line by Bilibili ANSI-width units', async () => {
+        const moduleStoreMock = moduleStoreState.current!
+        biliStoreState.current!.danmakuLengthLimit = 80
+        moduleStoreMock.moduleConfig.textSpam.enable = true
+        moduleStoreMock.moduleConfig.textSpam.sourceMode = 'single'
+        moduleStoreMock.moduleConfig.textSpam.splitMode = 'byLine'
+        moduleStoreMock.moduleConfig.textSpam.textInterval = 5
+        moduleStoreMock.moduleConfig.textSpam.msg = 'ab中文c'
+
+        const module = new TextSpamModule('TextSpamTest')
+        await module.run()
+
+        moduleStoreMock.emitter.emit('textSpam', { module: 'textSpam' })
+        await Promise.resolve()
+
+        expect(sendMsgMock).toHaveBeenCalledWith('ab中', 1001)
+
+        module.stop()
+    })
 })
