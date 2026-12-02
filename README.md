@@ -16,6 +16,11 @@
 
 </div>
 
+> [!IMPORTANT]
+> **`v1.3.2` 以下版本需手动更新**
+>
+> 受 B 站直播页改版及发行域名迁移影响，旧版本已无法可靠完成自动更新。请从下方安装地址手动覆盖安装最新版；不要先卸载原脚本，以保留现有配置。
+
 ## 安装
 
 ### 使用环境
@@ -69,7 +74,7 @@
 - 正式发行源为阿里云 ESA Pages 固定域名 `https://hazel.idol.gold`
 - 应用内自动检查和“检测更新”优先读取 `https://hazel.idol.gold/latest.json`，失败后尝试 Cloudflare Pages 的 `https://hazel.idol.su/latest.json`
 - Tampermonkey 自带更新使用脚本元信息里的 `.user.js` 地址；从 Cloudflare 镜像安装的构建使用镜像地址
-- 旧域名 `idols.ltd` 已弃用，旧版用户需从上方新地址手动覆盖安装一次（保留脚本名称和 namespace，不要先卸载）
+- 旧域名 `idols.ltd` 已弃用；`v1.3.2` 以下版本请按页面顶部提示手动覆盖安装最新版
 - 部署设置、DNS 与迁移验收见 [Pages 部署指南](./docs/pages-deployment.md)
 - GitHub Release 保留同版本产物，仅作为备份下载源
 
