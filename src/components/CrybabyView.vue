@@ -8,6 +8,7 @@ import AppButton from './AppButton.vue'
 import AppDialog from './AppDialog.vue'
 import { APP_TOOLTIP_UP_CLASS, PRODUCT_NAME } from '@/constants/brand'
 import { useCrybabyView, type CrybabyEditorAction } from '@/composables/useCrybabyView'
+import { formatDanmakuLengthLimit } from '@/utils/danmakuLength'
 
 const vRipple = Ripple
 const emojiDialogVisible = ref(false)
@@ -121,7 +122,6 @@ const handleEditorActionClick = (action: CrybabyEditorAction) => {
                         <Textarea
                             v-model="composerText"
                             class="composer-textarea"
-                            :maxlength="composerLengthLimit"
                             :disabled="!isNativeComposerReady"
                             :rows="3"
                             :placeholder="
@@ -135,8 +135,14 @@ const handleEditorActionClick = (action: CrybabyEditorAction) => {
             </div>
 
             <footer class="send-panel__footer">
-                <p class="composer-counter">{{ composerCharacterCount }} / {{ composerLengthLimit }} 字</p>
-                <AppButton tone="primary" :disabled="isSendDisabled" @click="handleSendCurrentDanmaku"
+                <p class="composer-counter">
+                    {{ composerCharacterCount }} /
+                    {{ formatDanmakuLengthLimit(composerLengthLimit) }}
+                </p>
+                <AppButton
+                    tone="primary"
+                    :disabled="isSendDisabled"
+                    @click="handleSendCurrentDanmaku"
                     >发送</AppButton
                 >
             </footer>
@@ -494,7 +500,11 @@ const handleEditorActionClick = (action: CrybabyEditorAction) => {
     }
 
     .send-panel__footer
-        :deep(:is(.hazelspam-app-button, [data-hazelspam-button-style]).p-button:not(.p-button-icon-only)) {
+        :deep(
+            :is(.hazelspam-app-button, [data-hazelspam-button-style]).p-button:not(
+                    .p-button-icon-only
+                )
+        ) {
         flex: 1 1 100%;
     }
 }

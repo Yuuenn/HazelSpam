@@ -13,7 +13,7 @@ const {
     packageImagePanels,
     selectedPackagePanel,
     selectedEmotionKeySet,
-    selectedPackageId,
+    selectedPackageKey,
     hasSelectedInCurrentPackage,
     selectedEmotionCount,
     handleSelectPackage,
@@ -104,7 +104,7 @@ const {
 
                 <EmotionGridPanel
                     class="emotion-send__column emotion-send__column--grid hazelspam-responsive-panel"
-                    :package-id="selectedPackageId"
+                    :package-id="selectedPackageKey || null"
                     :package-image-panels="packageImagePanels"
                     :selected-package-panel="selectedPackagePanel"
                     :selected-emotion-key-set="selectedEmotionKeySet"

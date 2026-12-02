@@ -1,4 +1,4 @@
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { BiliAPIResponse } from '@/types'
 import { useBiliStore } from '@/stores/useBiliStore'
 import { useModuleStore } from '@/stores/useModuleStore'
@@ -7,7 +7,7 @@ type EmotionPackage = BiliAPIResponse.GetEmoticons.EmoticonPackage
 type EmotionItem = EmotionPackage['emoticons'][number]
 
 export type EmotionPackageListItem = {
-    id: number
+    id: string
     coverUrl: string
     name: string
     description: string
@@ -26,13 +26,13 @@ export type EmotionGridItem = {
 }
 
 export type EmotionPackagePanel = {
-    packageId: number
+    packageId: string
     imageVariant: EmotionGridVariant
     emotionItems: EmotionGridItem[]
 }
 
 export type EmotionPackageImagePanel = {
-    packageId: number
+    packageId: string
     imageUrls: string[]
 }
 
@@ -75,12 +75,20 @@ const sanitizePackageDisplayName = (name: string) => {
 
 const normalizeEmotionUnique = (value: unknown) => String(value ?? '').trim()
 
+const getEmotionPackageKey = (pkg: EmotionPackage) => {
+    const firstEmotionUnique = normalizeEmotionUnique(
+        pkg.emoticons.find((item) => item.emoticon_unique)?.emoticon_unique
+    )
+    return [pkg.pkg_id, pkg.pkg_type, pkg.pkg_name, pkg.pkg_descript, firstEmotionUnique].join(':')
+}
+
 export const useEmotionPackages = () => {
     const biliStore = useBiliStore()
     const moduleStore = useModuleStore()
 
     const anchorDisplayName = computed(() => biliStore.roomAnchorName?.trim() || '')
     const isEmotionSpamRunning = computed(() => moduleStore.moduleConfig.emotionSpam.enable)
+    const selectedPackageKey = ref('')
 
     const packageList = computed(() => {
         return biliStore.emotionData.slice().sort((a, b) => {
@@ -125,15 +133,15 @@ export const useEmotionPackages = () => {
     }
 
     const packageDisplayMap = computed(() => {
-        const map = new Map<number, PackageDisplayInfo>()
+        const map = new Map<string, PackageDisplayInfo>()
         packageList.value.forEach((pkg) => {
-            map.set(pkg.pkg_id, formatPackageDisplayInfo(pkg))
+            map.set(getEmotionPackageKey(pkg), formatPackageDisplayInfo(pkg))
         })
         return map
     })
 
     const getPackageDisplayInfo = (pkg: EmotionPackage): PackageDisplayInfo =>
-        packageDisplayMap.value.get(pkg.pkg_id) ?? {
+        packageDisplayMap.value.get(getEmotionPackageKey(pkg)) ?? {
             name: pkg.pkg_name || `表情包 ${pkg.pkg_id}`,
             descript: pkg.pkg_descript || ''
         }
@@ -141,7 +149,7 @@ export const useEmotionPackages = () => {
     const selectedPackage = computed(
         () =>
             packageList.value.find(
-                (data) => data.pkg_id === moduleStore.moduleConfig.emotionSpam.selectedPackageId
+                (data) => getEmotionPackageKey(data) === selectedPackageKey.value
             ) ?? null
     )
 
@@ -164,32 +172,34 @@ export const useEmotionPackages = () => {
         return map
     })
 
-    const emotionPackageIdMap = computed(() => {
-        const map = new Map<string, number>()
+    const emotionPackageKeyMap = computed(() => {
+        const map = new Map<string, string>()
         packageList.value.forEach((pkg) => {
+            const packageKey = getEmotionPackageKey(pkg)
             pkg.emoticons.forEach((item) => {
                 const unique = normalizeEmotionUnique(item.emoticon_unique)
                 if (!unique) return
-                map.set(unique, pkg.pkg_id)
+                map.set(unique, packageKey)
             })
         })
         return map
     })
 
     const packageSelectedCountMap = computed(() => {
-        const map = new Map<number, number>()
-        const packageIdMap = emotionPackageIdMap.value
+        const map = new Map<string, number>()
+        const packageKeyMap = emotionPackageKeyMap.value
         moduleStore.moduleConfig.emotionSpam.msg.forEach((selectedValue) => {
             const selectedKey = normalizeEmotionUnique(selectedValue)
             if (!selectedKey) return
-            const packageId = packageIdMap.get(selectedKey)
-            if (packageId === undefined) return
-            map.set(packageId, (map.get(packageId) ?? 0) + 1)
+            const packageKey = packageKeyMap.get(selectedKey)
+            if (packageKey === undefined) return
+            map.set(packageKey, (map.get(packageKey) ?? 0) + 1)
         })
         return map
     })
 
-    const getPackageSelectedCount = (pkgId: number) => packageSelectedCountMap.value.get(pkgId) ?? 0
+    const getPackageSelectedCount = (packageKey: string) =>
+        packageSelectedCountMap.value.get(packageKey) ?? 0
 
     const selectedEmotionCount = computed(() => moduleStore.moduleConfig.emotionSpam.msg.length)
 
@@ -200,22 +210,32 @@ export const useEmotionPackages = () => {
                 return
             }
 
-            const currentSelectedPackageId = moduleStore.moduleConfig.emotionSpam.selectedPackageId
-            const hasCurrentSelection = list.some((pkg) => pkg.pkg_id === currentSelectedPackageId)
-
-            if (!hasCurrentSelection) {
-                moduleStore.moduleConfig.emotionSpam.selectedPackageId = list[0].pkg_id
+            const hasRuntimeSelection = list.some(
+                (pkg) => getEmotionPackageKey(pkg) === selectedPackageKey.value
+            )
+            if (hasRuntimeSelection) {
+                return
             }
+
+            const storedPackageId = moduleStore.moduleConfig.emotionSpam.selectedPackageId
+            const fallbackPackage = list.find((pkg) => pkg.pkg_id === storedPackageId) ?? list[0]
+            selectedPackageKey.value = getEmotionPackageKey(fallbackPackage)
+            moduleStore.moduleConfig.emotionSpam.selectedPackageId = fallbackPackage.pkg_id
         },
         { immediate: true }
     )
 
-    const handleSelectPackage = (id: number) => {
-        moduleStore.moduleConfig.emotionSpam.selectedPackageId = id
+    const handleSelectPackage = (packageKey: string) => {
+        const pkg = packageList.value.find(
+            (candidate) => getEmotionPackageKey(candidate) === packageKey
+        )
+        if (!pkg) return
+
+        selectedPackageKey.value = packageKey
+        moduleStore.moduleConfig.emotionSpam.selectedPackageId = pkg.pkg_id
     }
 
-    const isPackageCurrent = (id: number) =>
-        moduleStore.moduleConfig.emotionSpam.selectedPackageId === id
+    const isPackageCurrent = (packageKey: string) => selectedPackageKey.value === packageKey
 
     const isEmotionDisabled = (item: EmotionItem) => item.perm === 0 || isEmotionSpamRunning.value
 
@@ -261,23 +281,22 @@ export const useEmotionPackages = () => {
     const packageCards = computed<EmotionPackageListItem[]>(() => {
         return packageList.value.map((pkg) => {
             const displayInfo = getPackageDisplayInfo(pkg)
+            const packageKey = getEmotionPackageKey(pkg)
 
             return {
-                id: pkg.pkg_id,
+                id: packageKey,
                 coverUrl: pkg.current_cover,
                 name: displayInfo.name || `表情包 ${pkg.pkg_id}`,
                 description: displayInfo.descript,
-                selectedCount: getPackageSelectedCount(pkg.pkg_id),
-                isCurrent: isPackageCurrent(pkg.pkg_id)
+                selectedCount: getPackageSelectedCount(packageKey),
+                isCurrent: isPackageCurrent(packageKey)
             }
         })
     })
 
-    const selectedPackageId = computed(() => selectedPackage.value?.pkg_id ?? null)
-
     const packageImagePanels = computed<EmotionPackageImagePanel[]>(() => {
         return packageList.value.map((pkg) => ({
-            packageId: pkg.pkg_id,
+            packageId: getEmotionPackageKey(pkg),
             imageUrls: pkg.emoticons.map((item) => item.url)
         }))
     })
@@ -295,7 +314,7 @@ export const useEmotionPackages = () => {
               : 'default'
 
         return {
-            packageId: pkg.pkg_id,
+            packageId: getEmotionPackageKey(pkg),
             imageVariant,
             emotionItems: pkg.emoticons.map((item) => {
                 const unique = normalizeEmotionUnique(item.emoticon_unique)
@@ -311,11 +330,11 @@ export const useEmotionPackages = () => {
     })
 
     const hasSelectedInCurrentPackage = computed(() => {
-        if (selectedPackageId.value === null) {
+        if (!selectedPackageKey.value) {
             return false
         }
 
-        return getPackageSelectedCount(selectedPackageId.value) > 0
+        return getPackageSelectedCount(selectedPackageKey.value) > 0
     })
 
     return {
@@ -323,7 +342,7 @@ export const useEmotionPackages = () => {
         packageImagePanels,
         selectedPackagePanel,
         selectedEmotionKeySet: selectedEmotionSet,
-        selectedPackageId,
+        selectedPackageKey,
         hasSelectedInCurrentPackage,
         selectedEmotionCount,
         handleSelectPackage,

@@ -13,6 +13,7 @@ const { moduleStoreState, biliStoreState } = vi.hoisted(() => ({
             emotionData: Array<{
                 pkg_id: number
                 pkg_name: string
+                pkg_type: number
                 pkg_descript: string
                 current_cover: string
                 emoticons: Array<{
@@ -42,6 +43,7 @@ import { useEmotionPackages } from '@/composables/useEmotionPackages'
 const createEmotionPackage = (pkgId: number, pkgName: string, emotionUnique: string) => ({
     pkg_id: pkgId,
     pkg_name: pkgName,
+    pkg_type: 1,
     pkg_descript: '',
     current_cover: `https://example.com/${pkgId}.png`,
     emoticons: [
@@ -77,11 +79,11 @@ describe('useEmotionPackages', () => {
         moduleStoreMock.moduleConfig.emotionSpam.selectedPackageId = 100
         moduleStoreMock.moduleConfig.emotionSpam.msg = ['emotion-a']
 
-        const { selectedPackageId, selectedEmotionCount, hasSelectedInCurrentPackage } =
+        const { selectedPackageKey, selectedEmotionCount, hasSelectedInCurrentPackage } =
             useEmotionPackages()
 
         expect(moduleStoreMock.moduleConfig.emotionSpam.selectedPackageId).toBe(100)
-        expect(selectedPackageId.value).toBe(100)
+        expect(selectedPackageKey.value).toContain('100:1:测试表情包 A')
         expect(selectedEmotionCount.value).toBe(1)
         expect(hasSelectedInCurrentPackage.value).toBe(true)
     })
@@ -91,9 +93,35 @@ describe('useEmotionPackages', () => {
 
         moduleStoreMock.moduleConfig.emotionSpam.selectedPackageId = 999
 
-        const { selectedPackageId } = useEmotionPackages()
+        const { selectedPackageKey } = useEmotionPackages()
 
         expect(moduleStoreMock.moduleConfig.emotionSpam.selectedPackageId).toBe(200)
-        expect(selectedPackageId.value).toBe(200)
+        expect(selectedPackageKey.value).toContain('200:1:测试表情包 B')
+    })
+
+    it('keeps packages with the same Bilibili package id independently selectable', () => {
+        const moduleStoreMock = moduleStoreState.current!
+        biliStoreState.current!.emotionData = [
+            createEmotionPackage(1, '通用表情', 'general-emotion'),
+            createEmotionPackage(1, '装扮表情', 'dress-emotion')
+        ]
+        moduleStoreMock.moduleConfig.emotionSpam.selectedPackageId = 1
+        moduleStoreMock.moduleConfig.emotionSpam.msg = ['general-emotion']
+
+        const { packageCards, selectedPackageKey, selectedPackagePanel, handleSelectPackage } =
+            useEmotionPackages()
+
+        expect(packageCards.value).toHaveLength(2)
+        expect(new Set(packageCards.value.map((item) => item.id)).size).toBe(2)
+        expect(packageCards.value.filter((item) => item.isCurrent)).toHaveLength(1)
+        expect(packageCards.value.find((item) => item.name === '通用表情')?.selectedCount).toBe(1)
+        expect(packageCards.value.find((item) => item.name === '装扮表情')?.selectedCount).toBe(0)
+
+        const dressPackage = packageCards.value.find((item) => item.name === '装扮表情')!
+        handleSelectPackage(dressPackage.id)
+
+        expect(selectedPackageKey.value).toBe(dressPackage.id)
+        expect(selectedPackagePanel.value?.emotionItems[0].unique).toBe('dress-emotion')
+        expect(packageCards.value.filter((item) => item.isCurrent)).toHaveLength(1)
     })
 })

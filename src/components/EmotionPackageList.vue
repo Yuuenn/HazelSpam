@@ -9,7 +9,7 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
-    (event: 'select-package', id: number): void
+    (event: 'select-package', id: string): void
     (event: 'clear-all'): void
 }>()
 
@@ -32,7 +32,7 @@ const memoizeEmotionPackageItem = (
                     v-for="item in packages"
                     :key="item.id"
                     v-memo="memoizeEmotionPackageItem(item.isCurrent, item.selectedCount, disabled)"
-                    :id="item.id.toString()"
+                    :id="item.id"
                     class="emotion-pack-item hazelspam-list-item"
                     :class="getPackageButtonClass(item.isCurrent)"
                     :tone="item.isCurrent ? 'primary' : 'surface'"

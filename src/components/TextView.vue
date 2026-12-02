@@ -18,6 +18,7 @@ import { useBiliStore } from '@/stores/useBiliStore'
 import { useModuleStore } from '@/stores/useModuleStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { PRODUCT_NAME } from '@/constants/brand'
+import { formatDanmakuLengthLimit, splitDanmakuAtLength } from '@/utils/danmakuLength'
 
 const moduleStore = useModuleStore()
 const uiStore = useUIStore()
@@ -83,11 +84,13 @@ let previewLinesFrameId: number | null = null
 
 const buildTextPreviewLines = (text: string, previewCharLimit: number): TextPreviewLine[] => {
     const sourceLines = text.split(/\r?\n/)
-    return sourceLines.map((line) => ({
-        keep: line.slice(0, previewCharLimit),
-        overflow: line.slice(previewCharLimit)
-    }))
+    return sourceLines.map((line) => {
+        const [keep, overflow] = splitDanmakuAtLength(line, previewCharLimit)
+        return { keep, overflow }
+    })
 }
+
+const messageCharLimitLabel = computed(() => formatDanmakuLengthLimit(messageCharLimit.value))
 
 const refreshTextPreviewLines = () => {
     if (!lineBreakMode.value) {
@@ -178,7 +181,7 @@ watch(
             <h3>控制面板</h3>
             <div class="control-grid hazelspam-responsive-grid" data-hazelspam-grid="6">
                 <div class="control-item">
-                    <label>每条弹幕字数上限</label>
+                    <label>每条弹幕字符上限</label>
                     <Slider
                         v-model="messageCharLimit"
                         :min="1"
@@ -186,7 +189,7 @@ watch(
                         :step="1"
                         :disabled="moduleStore.moduleConfig.textSpam.enable"
                     />
-                    <small>{{ messageCharLimit }} 字</small>
+                    <small>{{ messageCharLimitLabel }}</small>
                 </div>
 
                 <div class="control-item">

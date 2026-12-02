@@ -77,6 +77,8 @@
 
 ### 主面板入口：弹幕工具栏 - 方向盘图标
 
+HazelSpam 会在直播间弹幕工具栏中加入 Crybaby 与主面板入口：Crybaby 按钮用于切换自动装填，方向盘按钮用于打开主面板；输入框聚焦后，框内还会显示“增加重复弹幕 / 清空输入框”快捷按钮。
+
 <div align="center">
 <img width="520" src="images/ToolBar.svg" alt="HazelSpam ToolBar">
 </div>
@@ -151,6 +153,7 @@ text = """第一行
 ```sh
 pnpm install
 pnpm dev
+pnpm dev:host-ui
 pnpm check
 pnpm lint
 pnpm test
@@ -164,6 +167,7 @@ pnpm format
 更新记录请阅读 [CHANGELOG.md](./CHANGELOG.md)。
 项目代码速读请阅读 [docs/code-reading-guide.md](./docs/code-reading-guide.md)。
 主题同步排查请阅读 [docs/bilibili-live-theme-model.md](./docs/bilibili-live-theme-model.md)。
+B 站宿主 UI 更新联调请阅读 [docs/host-ui-development.md](./docs/host-ui-development.md)。
 
 ## 兼容性
 
