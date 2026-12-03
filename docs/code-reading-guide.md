@@ -87,7 +87,8 @@ store 中也保留了兼容别名：
 ## 5. 主题相关文件
 
 - 面板跟随：`src/composables/useHostThemeSync.ts`
-- 配色与作用域：`src/theme/colorTokens.ts`
+- Hazel 皮肤的深浅配色：`src/theme/hazelSkin.ts`
+- 根据皮肤和深浅模式生成面板及浮层的配色 token：`src/theme/colorTokens.ts`
 - 状态模型和研究分支：`docs/bilibili-live-theme-model.md`
 
 ## 6. 阅读建议

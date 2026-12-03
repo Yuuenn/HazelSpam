@@ -1,5 +1,4 @@
-import { onScopeDispose, shallowRef, watch, watchEffect } from 'vue'
-import { applyAppColorTokens } from '@/theme/colorTokens'
+import { onScopeDispose, shallowRef, watchEffect } from 'vue'
 import type { UiConfig } from '@/types'
 
 const resolveHostTheme = (): UiConfig['theme'] | null => {
@@ -34,11 +33,5 @@ export const useHostThemeSync = (uiConfig: UiConfig) => {
             uiConfig.theme = theme
         }
     })
-    watch(
-        () => uiConfig.theme,
-        (theme) => applyAppColorTokens(theme),
-        { immediate: true }
-    )
-
     return { hostTheme, syncThemeFromHost }
 }

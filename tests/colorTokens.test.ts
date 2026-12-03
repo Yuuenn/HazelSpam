@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest'
-import { APP_COLOR_TOKENS } from '@/theme/colorTokens'
+import { describe, expect, it, vi } from 'vitest'
+import { APP_COLOR_STYLE_ID } from '@/constants/brand'
+import { APP_COLOR_TOKENS, applyAppColorTokens } from '@/theme/colorTokens'
+import { HAZEL_SKIN, type AppSkin } from '@/theme/hazelSkin'
 
 const REQUIRED_TOKEN_KEYS = [
     '--hazelspam-color-accent-hover',
@@ -45,12 +47,16 @@ describe('APP_COLOR_TOKENS', () => {
 
             expect(tokens['--hazelspam-color-accent']).toBe(tokens['--p-primary-color'])
             expect(tokens['--hazelspam-color-accent-hover']).toBe(tokens['--p-primary-hover-color'])
-            expect(tokens['--hazelspam-color-accent-active']).toBe(tokens['--p-primary-active-color'])
+            expect(tokens['--hazelspam-color-accent-active']).toBe(
+                tokens['--p-primary-active-color']
+            )
             expect(tokens['--hazelspam-color-accent-contrast']).toBe(
                 tokens['--p-primary-contrast-color']
             )
             expect(tokens['--hazelspam-color-field-bg']).toBe(tokens['--p-form-field-background'])
-            expect(tokens['--hazelspam-color-field-border']).toBe(tokens['--p-form-field-border-color'])
+            expect(tokens['--hazelspam-color-field-border']).toBe(
+                tokens['--p-form-field-border-color']
+            )
             expect(tokens['--hazelspam-color-field-focus-border']).toBe(
                 tokens['--p-form-field-focus-border-color']
             )
@@ -84,4 +90,37 @@ describe('APP_COLOR_TOKENS', () => {
             expect(tokens['--hazelspam-color-success-active']).toBeTruthy()
         }
     })
+})
+
+it('applies a supplied skin in either mode to the panel and its floating surfaces', () => {
+    const skin: AppSkin = {
+        light: { ...HAZEL_SKIN.light, primary: '#244470' },
+        dark: { ...HAZEL_SKIN.dark, primary: '#8EB4ED' }
+    }
+    const style = { id: '', textContent: '' }
+    const appendChild = vi.fn()
+    vi.stubGlobal('document', {
+        head: { appendChild },
+        getElementById: (id: string) => (style.id === id ? style : null),
+        createElement: () => style
+    })
+
+    try {
+        applyAppColorTokens(skin, 'light')
+        expect(style.id).toBe(APP_COLOR_STYLE_ID)
+        expect(style.textContent).toContain('.hazelspam-dialog')
+        expect(style.textContent).toContain('.hazelspam-toast')
+        expect(style.textContent).toContain('.hazelspam-tooltip')
+        expect(style.textContent).toContain('--hazelspam-color-accent: #244470;')
+        expect(style.textContent).toContain('--p-primary-color: #244470;')
+
+        applyAppColorTokens(skin, 'dark')
+        expect(style.textContent).toContain('--hazelspam-color-accent: #8EB4ED;')
+        expect(style.textContent).toContain('--p-primary-color: #8EB4ED;')
+        expect(style.textContent).not.toContain('#244470')
+        expect(appendChild).toHaveBeenCalledTimes(1)
+        expect(APP_COLOR_TOKENS.dark['--hazelspam-color-accent']).toBe(HAZEL_SKIN.dark.primary)
+    } finally {
+        vi.unstubAllGlobals()
+    }
 })

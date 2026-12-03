@@ -1,10 +1,7 @@
 import { effectScope, nextTick, reactive } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useHostThemeSync } from '@/composables/useHostThemeSync'
-import { applyAppColorTokens } from '@/theme/colorTokens'
 import { sanitizeUiConfig } from '@/utils/storage/schema'
-
-vi.mock('@/theme/colorTokens', () => ({ applyAppColorTokens: vi.fn() }))
 
 const installHostPage = (initialHref: string | null, initialLabStyle: string | null) => {
     let href = initialHref
@@ -61,7 +58,6 @@ describe('useHostThemeSync', () => {
 
         try {
             expect(uiConfig.theme).toBe('light')
-            expect(applyAppColorTokens).toHaveBeenLastCalledWith('light')
             expect(host.observe).toHaveBeenCalledWith(host.documentElement, {
                 attributeFilter: ['lab-style']
             })
@@ -75,7 +71,6 @@ describe('useHostThemeSync', () => {
             await nextTick()
             expect(uiConfig.theme).toBe('dark')
             expect(sync.hostTheme.value).toBe('dark')
-            expect(applyAppColorTokens).toHaveBeenLastCalledWith('dark')
 
             host.render('//s1.hdslb.com/laputa-css/light.css', '')
             await nextTick()

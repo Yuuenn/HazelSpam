@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, toRef } from 'vue'
+import { computed, toRef, watchEffect } from 'vue'
 import Dialog from 'primevue/dialog'
 import Toast from 'primevue/toast'
 import { useUIStore } from './stores/useUIStore'
@@ -8,6 +8,8 @@ import { useAppShellLayout } from './composables/useAppShellLayout'
 import { useAppButtonInjection } from './composables/useAppButtonInjection'
 import { useGlobalScrollbarStyle } from './composables/useGlobalScrollbarStyle'
 import { useHostThemeSync } from './composables/useHostThemeSync'
+import { applyAppColorTokens } from './theme/colorTokens'
+import { HAZEL_SKIN } from './theme/hazelSkin'
 import PanelMenu from './components/PanelMenu.vue'
 import PanelContent from './components/PanelContent.vue'
 import UpdateNoticeDialog from './components/UpdateNoticeDialog.vue'
@@ -35,6 +37,7 @@ uiStore.uiConfig.isShowPanel = false
 const panelVisible = toRef(uiStore.uiConfig, 'isShowPanel')
 const { shellStageClass, shellStageStyle, updateShellViewport } = useAppShellLayout(panelVisible)
 const { hostTheme, syncThemeFromHost } = useHostThemeSync(uiStore.uiConfig)
+watchEffect(() => applyAppColorTokens(HAZEL_SKIN, uiStore.uiConfig.theme))
 const isDarkTheme = computed(() => uiStore.uiConfig.theme === 'dark')
 const rootClass = computed(() => [APP_ROOT_CLASS, { [APP_DARK_CLASS]: isDarkTheme.value }])
 const panelDialogClass = computed(() => [APP_MODAL_CLASS, { [APP_DARK_CLASS]: isDarkTheme.value }])

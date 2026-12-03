@@ -1,10 +1,7 @@
 import { definePreset } from '@primeuix/themes'
 import Aura from '@primeuix/themes/aura'
-import {
-    PRIME_HAZEL_COLOR_SCHEME,
-    PRIME_HAZEL_FOCUS_RING,
-    PRIME_HAZEL_PRIMARY_SCALE
-} from './colorTokens'
+import { PRIME_HAZEL_COLOR_SCHEME, PRIME_HAZEL_FOCUS_RING } from './colorTokens'
+import { PRIME_HAZEL_PRIMARY_SCALE } from './hazelSkin'
 
 const APP_BUTTON_TOKENS = {
     root: {
