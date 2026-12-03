@@ -2,64 +2,80 @@ import { defineStore } from 'pinia'
 import { reactive, watch } from 'vue'
 import _ from 'lodash'
 import mitt from 'mitt'
-import type BaseModule from '@/modules/BaseModule'
 import { appModuleConstructors } from '@/modules'
+import { bootstrapModuleConstructors } from '@/modules/bootstrap'
 import { startupModuleConstructors } from '@/modules/default'
+import {
+    runModuleConstructors,
+    type ModuleRunResult,
+    type RunnableModule
+} from '@/modules/moduleRunner'
 import { ModuleConfig, ModuleEventMap } from '@/types'
 import Storage from '@/utils/storage'
 import Logger from '@/utils/logger'
 
-type ModuleConstructor = new (moduleName?: string) => BaseModule
-
 export const useModuleStore = defineStore('modules', () => {
     const moduleConfig: ModuleConfig = reactive(Storage.getModuleConfig())
     const emitter = mitt<ModuleEventMap>()
+    const logger = new Logger('LoadModules')
+    const activeModules: RunnableModule[] = []
+    let loadModulesPromise: Promise<void> | null = null
 
-    function runModuleConstructors(
-        moduleConstructors: readonly ModuleConstructor[]
-    ): Promise<void[]> {
-        return Promise.all(moduleConstructors.map((ModuleCtor) => new ModuleCtor().run()))
+    const registerActiveModule = (module: RunnableModule) => {
+        activeModules.push(module)
     }
 
-    function loadStartupModules(): Promise<void[]> {
-        return runModuleConstructors(startupModuleConstructors)
+    const logModuleFailure = (result: ModuleRunResult, willRetry: boolean) => {
+        const message = willRetry
+            ? `${result.moduleName} 启动失败，准备第 ${result.attempts + 1} 次尝试`
+            : `${result.moduleName} 启动失败，已降级继续运行`
+        logger.warn(message, result.error)
     }
 
-    function loadAppModules(): Promise<void[]> {
-        return runModuleConstructors(appModuleConstructors)
+    const loadBootstrapModules = () =>
+        runModuleConstructors(bootstrapModuleConstructors, {
+            onFailure: logModuleFailure,
+            onReady: registerActiveModule
+        })
+
+    const loadStartupModules = () =>
+        runModuleConstructors(startupModuleConstructors, {
+            maxRetries: 2,
+            retryDelayMs: 2000,
+            onFailure: logModuleFailure,
+            onReady: registerActiveModule
+        })
+
+    const loadAppModules = () =>
+        runModuleConstructors(appModuleConstructors, {
+            onFailure: logModuleFailure,
+            onReady: registerActiveModule
+        })
+
+    const runModules = async (): Promise<void> => {
+        const bootstrapModulesPromise = loadBootstrapModules()
+        await loadStartupModules()
+        await loadAppModules()
+        await bootstrapModulesPromise
     }
 
-    async function loadModules(): Promise<void> {
-        const logger = new Logger('LoadModules')
-        let errorCount = 0
-        let retryCount = 0
-        const maxRetries = 2
-        const retryDelay = 2000
+    function loadModules(): Promise<void> {
+        loadModulesPromise ??= runModules()
+        return loadModulesPromise
+    }
 
-        while (retryCount <= maxRetries) {
+    async function disposeModules(): Promise<void> {
+        await loadModulesPromise
+
+        const modulesToDispose = activeModules.splice(0).reverse()
+        for (const module of modulesToDispose) {
             try {
-                await loadStartupModules()
-                break
+                await module.dispose?.()
             } catch (error) {
-                logger.warn(`重试次数: ${retryCount + 1}`, error)
-                errorCount++
-                retryCount++
-                if (retryCount <= maxRetries) {
-                    await new Promise((resolve) => setTimeout(resolve, retryDelay))
-                } else {
-                    logger.error('达到最大重试次数，终止运行')
-                    break
-                }
+                logger.warn(`${module.moduleName} 清理失败`, error)
             }
         }
-
-        if (errorCount <= maxRetries) {
-            try {
-                await loadAppModules()
-            } catch (error) {
-                logger.error('加载模块出错', error)
-            }
-        }
+        loadModulesPromise = null
     }
 
     const persistTextSpamConfig = _.debounce(
@@ -94,5 +110,5 @@ export const useModuleStore = defineStore('modules', () => {
         { deep: true }
     )
 
-    return { moduleConfig, loadModules, emitter }
+    return { moduleConfig, loadModules, disposeModules, emitter }
 })
