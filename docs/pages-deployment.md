@@ -23,11 +23,11 @@ HazelSpam 是 Tampermonkey 用户脚本。Pages 只托管 `dist/` 中的静态�
 | 根目录 | 留空，表示仓库根目录；若必填则填 `./` |
 | 静态资源目录 | `dist` |
 | 函数文件路径 | 留空 |
-| Node.js 版本 | `22.x`（实际版本需至少 22.13，满足当前 ESLint 等依赖） |
+| Node.js 版本 | `24.x`（与 `package.json` 的 `engines.node` 保持一致） |
 | 函数变量 | 不添加，键和值都留空 |
 | 加密存储 | 不需要 |
 
-使用锁定的 pnpm 版本，避免构建机预装版本变化。不要填写 `src/main.ts` 作为函数入口；它是用户脚本的浏览器构建入口。不要将静态资源目录填成 `src`、`public` 或仓库根目录。
+使用锁定的 pnpm 版本，避免构建机预装版本变化。ESA 会优先读取 `package.json` 的 `engines.node`，该字段会覆盖控制台中的 Node.js 版本；修改后需重新触发构建。不要填写 `src/main.ts` 作为函数入口；它是用户脚本的浏览器构建入口。不要将静态资源目录填成 `src`、`public` 或仓库根目录。
 
 主源无需设置 `HAZELSPAM_RELEASE_ORIGIN`，默认就是 `https://hazel.idol.gold`。若迁移旧项目设置，删除旧的域名变量或改成该值。构建变量和函数运行时变量是两回事，本项目没有函数运行时变量。
 
@@ -50,7 +50,7 @@ HazelSpam 是 Tampermonkey 用户脚本。Pages 只托管 `dist/` 中的静态�
 
 | 键 | 值 | 是否为密钥 |
 | --- | --- | --- |
-| `NODE_VERSION` | `22` | 否 |
+| `NODE_VERSION` | `24` | 否 |
 | `PNPM_VERSION` | `10.30.3` | 否 |
 | `SKIP_DEPENDENCY_INSTALL` | `1` | 否 |
 | `HAZELSPAM_RELEASE_ORIGIN` | `https://hazel.idol.su` | 否 |
