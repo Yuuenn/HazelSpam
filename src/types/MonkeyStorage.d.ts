@@ -67,7 +67,6 @@ interface UiConfig {
     isCollapsed: boolean
     theme: 'dark' | 'light'
     followBiliTheme: boolean
-    syncHostThemeWithBrowser: boolean
     hideDanmakuHistoryScrollbar: boolean
 }
 

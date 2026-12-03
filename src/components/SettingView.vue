@@ -169,16 +169,6 @@ const {
                                 </SelectButton>
                             </div>
                         </div>
-
-                        <div class="setting-control-item setting-control-item--switch">
-                            <label class="setting-control-label">直播间深浅主题与浏览器同步</label>
-                            <span
-                                class="setting-control-trigger setting-control-trigger--hint"
-                                v-tooltip.bottom="tooltipBindings.syncHostThemeWithBrowser"
-                            >
-                                <ToggleSwitch v-model="uiStore.uiConfig.syncHostThemeWithBrowser" />
-                            </span>
-                        </div>
                     </div>
                 </section>
             </div>

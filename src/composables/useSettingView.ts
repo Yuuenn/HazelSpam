@@ -20,7 +20,6 @@ import {
     parseImportedStoragePayload,
     stringifyImportedStoragePayload
 } from '@/utils/storage/importPayload'
-import { useHostThemeSync } from '@/composables/useHostThemeSync'
 import { useSpamTaskRunner } from '@/composables/useSpamTaskRunner'
 import { useBiliStore } from '@/stores/useBiliStore'
 import { useModuleStore } from '@/stores/useModuleStore'
@@ -97,7 +96,6 @@ export const useSettingView = () => {
     const biliStore = useBiliStore()
     const { isAnySpamRunning, stopAllSpamTasks } = useSpamTaskRunner()
     const { dialog, message, notification } = useDiscreteAPI(['dialog', 'message', 'notification'])
-    const { syncThemeFromHost } = useHostThemeSync(uiStore.uiConfig)
 
     const APP_VERSION = GM_info.script.version
 
@@ -115,8 +113,6 @@ export const useSettingView = () => {
         autoCheckUpdate: '启动脚本后自动检查更新信息',
         hideDanmakuHistoryScrollbar:
             '隐藏直播间弹幕栏原生滚动条，仅保留滚轮和触控板滚动行为，不影响 HazelSpam 面板滚动条',
-        syncHostThemeWithBrowser:
-            '开启后，直播间主题跟随浏览器；若您手动调整 B 站深色模式，会自动关闭此项并保留当前主题',
         pluginTheme: `手动指定深浅模式后，Dark Reader 等扩展仍可能影响 ${PRODUCT_NAME} 表现`,
         exportAllTextTabs: '导出全部标签页及内容',
         importTextTabs: '追加导入文本',
@@ -129,7 +125,6 @@ export const useSettingView = () => {
         autoCheckUpdate: createTooltip(settingTooltips.autoCheckUpdate),
         saveSpamStatus: createTooltip(settingTooltips.saveSpamStatus),
         pluginTheme: createTooltip(settingTooltips.pluginTheme),
-        syncHostThemeWithBrowser: createTooltip(settingTooltips.syncHostThemeWithBrowser),
         exportAllTextTabs: createTooltip(settingTooltips.exportAllTextTabs),
         importTextTabs: createTooltip(settingTooltips.importTextTabs),
         resetUserSettings: createTooltip(settingTooltips.resetUserSettings),
@@ -328,7 +323,6 @@ export const useSettingView = () => {
         set: (value) => {
             if (value === 'followHost') {
                 uiStore.uiConfig.followBiliTheme = true
-                syncThemeFromHost()
                 return
             }
 

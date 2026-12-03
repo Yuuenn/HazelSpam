@@ -106,11 +106,6 @@ declare global {
             AREA_ID: number
             PARENT_AREA_ID: number
         }
-        bililiveThemeV2: {
-            getTheme: () => 'light' | 'dark'
-            changeTheme: (theme: 'light' | 'dark') => void
-            initThemeWithCSR: (theme: 'light' | 'dark') => void
-        }
         __HAZELSPAM_NOTIFY__?: DebugNotifyApi
     }
 }

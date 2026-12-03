@@ -14,7 +14,7 @@ describe('storage schema', () => {
         expect(config.settings.danmakuActions.crybabyEnabled).toBe(false)
         expect(ui.activeMenuIndex).toBe('TextView')
         expect(ui.isShowPanel).toBe(false)
-        expect(ui.syncHostThemeWithBrowser).toBe(true)
+        expect(ui.followBiliTheme).toBe(true)
         expect(ui.hideDanmakuHistoryScrollbar).toBe(true)
     })
 
@@ -83,7 +83,6 @@ describe('storage schema', () => {
             isCollapsed: false,
             theme: 'invalid',
             followBiliTheme: 'invalid',
-            syncHostThemeWithBrowser: 'invalid',
             hideDanmakuHistoryScrollbar: 'invalid'
         })
 
@@ -93,9 +92,20 @@ describe('storage schema', () => {
             isCollapsed: false,
             theme: 'light',
             followBiliTheme: true,
-            syncHostThemeWithBrowser: true,
             hideDanmakuHistoryScrollbar: true
         })
+    })
+
+    it('ignores the retired browser sync preference and preserves the panel theme choice', () => {
+        const ui = sanitizeUiConfig({
+            syncHostThemeWithBrowser: true,
+            followBiliTheme: false,
+            theme: 'dark'
+        })
+
+        expect(ui).not.toHaveProperty('syncHostThemeWithBrowser')
+        expect(ui.followBiliTheme).toBe(false)
+        expect(ui.theme).toBe('dark')
     })
 
     it('accepts CrybabyView as a supported ui menu value', () => {

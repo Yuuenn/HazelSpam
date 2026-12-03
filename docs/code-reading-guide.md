@@ -86,10 +86,9 @@ store 中也保留了兼容别名：
 
 ## 5. 主题相关文件
 
-- 主入口：`src/composables/useHostThemeSync.ts`
-- 宿主信号桥：`src/composables/hostThemeSignalBridge.ts`
-- 宿主表面补丁：`src/composables/hostThemeSurfaceBootstrap.ts`
-- 状态模型说明：`docs/bilibili-live-theme-model.md`
+- 面板跟随：`src/composables/useHostThemeSync.ts`
+- 配色与作用域：`src/theme/colorTokens.ts`
+- 状态模型和研究分支：`docs/bilibili-live-theme-model.md`
 
 ## 6. 阅读建议
 

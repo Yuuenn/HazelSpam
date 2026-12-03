@@ -34,7 +34,7 @@ uiStore.uiConfig.isShowPanel = false
 
 const panelVisible = toRef(uiStore.uiConfig, 'isShowPanel')
 const { shellStageClass, shellStageStyle, updateShellViewport } = useAppShellLayout(panelVisible)
-const { syncThemeFromHost } = useHostThemeSync(uiStore.uiConfig, { syncColorTokens: true })
+const { hostTheme, syncThemeFromHost } = useHostThemeSync(uiStore.uiConfig)
 const isDarkTheme = computed(() => uiStore.uiConfig.theme === 'dark')
 const rootClass = computed(() => [APP_ROOT_CLASS, { [APP_DARK_CLASS]: isDarkTheme.value }])
 const panelDialogClass = computed(() => [APP_MODAL_CLASS, { [APP_DARK_CLASS]: isDarkTheme.value }])
@@ -55,7 +55,7 @@ const handleOpenPanel = () => {
     updateShellViewport()
 }
 
-useAppButtonInjection({ onOpenPanel: handleOpenPanel })
+useAppButtonInjection({ hostTheme, onOpenPanel: handleOpenPanel })
 useGlobalScrollbarStyle()
 </script>
 

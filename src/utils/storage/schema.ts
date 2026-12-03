@@ -32,7 +32,6 @@ export const storageDefaultValues: StorageDefaultValues = {
         isCollapsed: true,
         theme: 'light',
         followBiliTheme: true,
-        syncHostThemeWithBrowser: true,
         hideDanmakuHistoryScrollbar: true
     },
     modules: {
@@ -287,10 +286,6 @@ export const sanitizeUiConfig = (raw: unknown): UiConfig => {
         followBiliTheme: normalizeBoolean(
             mergedUiConfig.followBiliTheme,
             storageDefaultValues.ui.followBiliTheme
-        ),
-        syncHostThemeWithBrowser: normalizeBoolean(
-            mergedUiConfig.syncHostThemeWithBrowser,
-            storageDefaultValues.ui.syncHostThemeWithBrowser
         ),
         hideDanmakuHistoryScrollbar: normalizeBoolean(
             mergedUiConfig.hideDanmakuHistoryScrollbar,

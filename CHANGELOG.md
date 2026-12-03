@@ -10,6 +10,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- 暂时撤下“直播间深浅主题与浏览器同步”。HazelSpam 面板仍可跟随 B 站直播间主题或手动选择深浅模式，直播间主题由 B 站控制。
+
 ### Fixed
 
 ## [1.3.2] - 2026-12-03
