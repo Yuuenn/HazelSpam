@@ -9,6 +9,16 @@ import { useModuleStore } from '@/stores/useModuleStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { useDiscreteAPI } from '@/utils/ui'
 import { DEFAULT_DANMAKU_LENGTH_LIMIT, getDanmakuLength } from '@/utils/danmakuLength'
+import {
+    canDraftBeSent,
+    cloneComposerDraft,
+    isSameComposerDraft,
+    mergeDraftForAppend,
+    normalizeMentionUname,
+    renderComposerDraft,
+    type ComposerDraft
+} from '@/utils/danmaku/composerDraft'
+import { buildCrybabyDraftCycle } from '@/utils/danmaku/crybabyCycle'
 
 interface NativeChatControlPanelVm {
     atUserName: string
@@ -18,14 +28,6 @@ interface NativeChatControlPanelVm {
     atIsMystery: boolean
     chatInput: string
     clearAtInfo?: () => void
-}
-
-interface ComposerDraft {
-    bodyText: string
-    replyMid: number
-    replyAttr: number
-    replyUname: string
-    replayDmid: string
 }
 
 interface NativeComposerContext {
@@ -49,13 +51,9 @@ export type CrybabyEditorAction = {
 }
 
 const DEFAULT_COMPOSER_LIMIT = DEFAULT_DANMAKU_LENGTH_LIMIT
-const boundaryPunctuationRegex = /[\s,.;:!?，。！？；：、~～\-—()（）[\]【】{}<>《》"“”'‘’`]/
-const crybabySuffixCandidates = ['.', ',', ';', ':', '-'] as const
 const composerLimitCounterRegex = /^\s*\d+\s*\/\s*(\d+)\s*$/
 const SEND_LOCK_DURATION_MS = 1000
 const SEND_LOCK_TOAST_COOLDOWN_MS = 900
-
-const normalizeMentionUname = (value: string) => value.replace(/^@+/, '').trim()
 
 const parsePositiveInteger = (value: string | undefined): number => {
     if (!value) return 0
@@ -269,85 +267,6 @@ const readComposerDraft = (
     }
 }
 
-const renderComposerDraft = (draft: ComposerDraft) => {
-    if (draft.replyMid <= 0 || draft.replyUname.length === 0) {
-        return draft.bodyText
-    }
-
-    const mentionPrefix = `@${draft.replyUname}`
-    if (draft.bodyText.length === 0) {
-        return mentionPrefix
-    }
-
-    if (draft.bodyText.startsWith(' ') || draft.bodyText.startsWith('\n')) {
-        return `${mentionPrefix}${draft.bodyText}`
-    }
-
-    return `${mentionPrefix} ${draft.bodyText}`
-}
-
-const canDraftBeSent = (draft: ComposerDraft) => draft.bodyText.trim().length > 0
-
-const needsSpaceBetween = (left: string, right: string) => {
-    if (left.length === 0 || right.length === 0) return false
-
-    const leftChar = left.charAt(left.length - 1)
-    const rightChar = right[0] ?? ''
-    if (leftChar.length === 0 || rightChar.length === 0) return false
-
-    if (boundaryPunctuationRegex.test(leftChar)) return false
-    if (boundaryPunctuationRegex.test(rightChar)) return false
-    return true
-}
-
-const smartJoinText = (left: string, right: string) => {
-    if (left.length === 0) return right
-    if (right.length === 0) return left
-    return needsSpaceBetween(left, right) ? `${left} ${right}` : `${left}${right}`
-}
-
-const mergeDraftForAppend = (currentDraft: ComposerDraft, incomingDraft: ComposerDraft) => {
-    if (incomingDraft.replyMid > 0 && incomingDraft.replyUname.length > 0) {
-        if (
-            currentDraft.replyMid > 0 &&
-            currentDraft.replyUname.length > 0 &&
-            currentDraft.replyMid === incomingDraft.replyMid
-        ) {
-            return {
-                ...currentDraft,
-                bodyText: smartJoinText(currentDraft.bodyText, incomingDraft.bodyText)
-            }
-        }
-
-        if (currentDraft.replyMid <= 0 && currentDraft.bodyText.trim().length === 0) {
-            return {
-                ...incomingDraft
-            }
-        }
-
-        return {
-            ...currentDraft,
-            bodyText: smartJoinText(currentDraft.bodyText, renderComposerDraft(incomingDraft))
-        }
-    }
-
-    return {
-        ...currentDraft,
-        bodyText: smartJoinText(currentDraft.bodyText, incomingDraft.bodyText)
-    }
-}
-
-const isSameComposerDraft = (left: ComposerDraft, right: ComposerDraft) =>
-    left.bodyText === right.bodyText &&
-    left.replyMid === right.replyMid &&
-    left.replyAttr === right.replyAttr &&
-    left.replyUname === right.replyUname &&
-    left.replayDmid === right.replayDmid
-
-const cloneComposerDraft = (draft: ComposerDraft): ComposerDraft => ({
-    ...draft
-})
-
 const toHostToolbarIconMarkup = (svgMarkup: string) =>
     svgMarkup.includes('class="hazelspam-host-toolbar-icon"')
         ? svgMarkup
@@ -475,205 +394,16 @@ export const useCrybabyView = () => {
         crybabyDraftCycle = []
     }
 
-    const normalizeForDiff = (text: string) => text.trim()
-
-    const isWordLikeChar = (char: string) => {
-        if (char.length === 0) return false
-        return /[0-9A-Za-z\u4E00-\u9FFF]/.test(char)
-    }
-
-    const isSafePunctuationMutationIndex = (text: string, index: number) => {
-        const leftChar = index > 0 ? text.charAt(index - 1) : ''
-        const rightChar = index < text.length - 1 ? text.charAt(index + 1) : ''
-
-        if (isWordLikeChar(leftChar) || isWordLikeChar(rightChar)) {
-            return true
-        }
-
-        if (leftChar === ' ' || leftChar === '　' || rightChar === ' ' || rightChar === '　') {
-            return true
-        }
-
-        return false
-    }
-
-    const replaceFirstOutsideSquareBracket = (
-        text: string,
-        matcher: (char: string, index: number, source: string) => boolean,
-        replacement: string
-    ) => {
-        let bracketDepth = 0
-        for (let index = 0; index < text.length; index += 1) {
-            const char = text.charAt(index)
-            if (char === '[') {
-                bracketDepth += 1
-                continue
-            }
-            if (char === ']') {
-                if (bracketDepth > 0) {
-                    bracketDepth -= 1
-                }
-                continue
-            }
-            if (bracketDepth > 0) {
-                continue
-            }
-
-            if (!matcher(char, index, text)) {
-                continue
-            }
-
-            return `${text.slice(0, index)}${replacement}${text.slice(index + 1)}`
-        }
-
-        return null
-    }
-
-    const replaceFirstOutsideSquareBracketWithReplacer = (
-        text: string,
-        matcher: (char: string, index: number, source: string) => boolean,
-        replacement: (char: string, index: number, source: string) => string
-    ) => {
-        let bracketDepth = 0
-        for (let index = 0; index < text.length; index += 1) {
-            const char = text.charAt(index)
-            if (char === '[') {
-                bracketDepth += 1
-                continue
-            }
-            if (char === ']') {
-                if (bracketDepth > 0) {
-                    bracketDepth -= 1
-                }
-                continue
-            }
-            if (bracketDepth > 0) {
-                continue
-            }
-
-            if (!matcher(char, index, text)) {
-                continue
-            }
-
-            return `${text.slice(0, index)}${replacement(char, index, text)}${text.slice(index + 1)}`
-        }
-
-        return null
-    }
-
-    const resolveCrybabyHalfwidthRotation = (char: string) => {
-        switch (char) {
-            case ' ':
-                return ','
-            case '.':
-                return ','
-            case ',':
-                return ';'
-            case ';':
-                return ':'
-            case ':':
-                return '-'
-            case '-':
-                return '.'
-            default:
-                return null
-        }
-    }
-
-    const buildCrybabyReplacementCandidates = (baseBody: string) => {
-        const candidates: string[] = []
-        const seenBodies = new Set([baseBody])
-        const pushCandidate = (next: string | null) => {
-            if (!next || seenBodies.has(next)) {
-                return
-            }
-
-            candidates.push(next)
-            seenBodies.add(next)
-        }
-
-        const normalizedHalfwidthCandidate =
-            replaceFirstOutsideSquareBracket(baseBody, (char) => char === '　', ' ') ??
-            replaceFirstOutsideSquareBracket(
-                baseBody,
-                (char, index, source) =>
-                    char === '，' && isSafePunctuationMutationIndex(source, index),
-                ','
-            ) ??
-            replaceFirstOutsideSquareBracket(
-                baseBody,
-                (char, index, source) =>
-                    char === '。' && isSafePunctuationMutationIndex(source, index),
-                '.'
-            )
-
-        pushCandidate(normalizedHalfwidthCandidate)
-
-        let currentBody = normalizedHalfwidthCandidate ?? baseBody
-        for (let step = 0; step < crybabySuffixCandidates.length; step += 1) {
-            const nextBody = replaceFirstOutsideSquareBracketWithReplacer(
-                currentBody,
-                (char, index, source) =>
-                    resolveCrybabyHalfwidthRotation(char) !== null &&
-                    isSafePunctuationMutationIndex(source, index),
-                (char) => resolveCrybabyHalfwidthRotation(char) ?? char
-            )
-
-            if (!nextBody || seenBodies.has(nextBody)) {
-                break
-            }
-
-            pushCandidate(nextBody)
-            currentBody = nextBody
-        }
-
-        return candidates
-    }
-
-    const buildCrybabyDraftCycle = (baseDraft: ComposerDraft, textarea: HTMLTextAreaElement) => {
-        const baseBody = baseDraft.bodyText
-        const baseNormalized = normalizeForDiff(baseBody)
-        if (baseNormalized.length === 0) {
-            return []
-        }
-
-        const maxLength = resolveComposerLengthLimit(textarea, biliStore.danmakuLengthLimit)
-        const bodyCandidates = crybabySuffixCandidates
-            .map((suffix) => smartJoinText(baseBody, suffix))
-            .filter(
-                (bodyText, index, candidates) =>
-                    normalizeForDiff(bodyText) !== baseNormalized &&
-                    candidates.indexOf(bodyText) === index
-            )
-            .filter((bodyText) => {
-                const draft: ComposerDraft = {
-                    ...baseDraft,
-                    bodyText
-                }
-                return getDanmakuLength(renderComposerDraft(draft)) <= maxLength
-            })
-
-        const finalBodyCycle =
-            bodyCandidates.length > 0 ? bodyCandidates : buildCrybabyReplacementCandidates(baseBody)
-
-        const cycleDrafts = [baseBody, ...finalBodyCycle].map((bodyText) => ({
-            ...baseDraft,
-            bodyText
-        }))
-
-        return cycleDrafts.filter(
-            (draft, index, drafts) =>
-                drafts.findIndex((candidate) => isSameComposerDraft(candidate, draft)) === index
-        )
-    }
-
     const createCrybabyDraft = (lastDraft: ComposerDraft, textarea: HTMLTextAreaElement) => {
         let cycleIndex = crybabyDraftCycle.findIndex((draft) =>
             isSameComposerDraft(draft, lastDraft)
         )
 
         if (cycleIndex < 0) {
-            crybabyDraftCycle = buildCrybabyDraftCycle(lastDraft, textarea)
+            crybabyDraftCycle = buildCrybabyDraftCycle(
+                lastDraft,
+                resolveComposerLengthLimit(textarea, biliStore.danmakuLengthLimit)
+            )
             cycleIndex = crybabyDraftCycle.findIndex((draft) =>
                 isSameComposerDraft(draft, lastDraft)
             )

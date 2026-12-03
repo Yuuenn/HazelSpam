@@ -1,4 +1,4 @@
-import { watch } from 'vue'
+import { watch, type WatchStopHandle } from 'vue'
 import { createSvgIconElement, createSvgIconWrapper, dq } from '@/utils/dom'
 import { BILIAPI } from '@/utils/bili'
 import { useDiscreteAPI } from '@/utils/ui'
@@ -17,6 +17,16 @@ import {
 } from '@/constants/danmakuActionIcons'
 import BaseModule from '@/modules/BaseModule'
 import { DEFAULT_DANMAKU_LENGTH_LIMIT, getDanmakuLength } from '@/utils/danmakuLength'
+import {
+    canDraftBeSent,
+    cloneComposerDraft,
+    isSameComposerDraft,
+    mergeDraftForAppend,
+    normalizeMentionUname,
+    renderComposerDraft,
+    type ComposerDraft
+} from '@/utils/danmaku/composerDraft'
+import { buildCrybabyDraftCycle } from '@/utils/danmaku/crybabyCycle'
 
 const INLINE_COPY_SVG = `
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
@@ -70,14 +80,6 @@ interface NativeChatComposerState {
     atIsMystery: boolean
 }
 
-interface ComposerDraft {
-    bodyText: string
-    replyMid: number
-    replyAttr: number
-    replyUname: string
-    replayDmid: string
-}
-
 interface NativeComposerContext {
     panel: NativeChatControlPanelVm
     isNativePanel: boolean
@@ -99,7 +101,6 @@ interface HostToolbarItemRef {
 class DanmakuActionsModule extends BaseModule {
     private readonly nativeComposerPlaceholder = '发弹幕'
     config = this.moduleStore.moduleConfig.settings.danmakuActions
-    private readonly crybabySuffixCandidates = ['.', ',', ';', ':', '-'] as const
     private readonly inlineActionButtonClass = 'hazelspam-inline-action-btn'
     private readonly inlineActionIconClass = 'hazelspam-inline-action-btn__icon'
     private readonly actionGroupClass = 'hazelspam-dm-action-group'
@@ -115,8 +116,6 @@ class DanmakuActionsModule extends BaseModule {
         '#control-panel-ctnr-box .chat-main-row > .icon-right-part',
         '.icon-left-part'
     ] as const
-    private readonly boundaryPunctuationRegex =
-        /[\s,.;:!?，。！？；：、~～\-—()（）[\]【】{}<>《》"“”'‘’`]/
     private readonly composerLimitCounterRegex = /^\s*\d+\s*\/\s*(\d+)\s*$/
     private readonly sendLockDurationMs = 1000
     private readonly sendLockToastCooldownMs = 900
@@ -124,6 +123,7 @@ class DanmakuActionsModule extends BaseModule {
     private waitForDmAreaTimer: number | null = null
     private waitForComposerAreaTimer: number | null = null
     private configWatchReady = false
+    private configWatchStops: WatchStopHandle[] = []
     private pendingBindNodes = new Set<HTMLElement>()
     private pendingBindFrameId: number | null = null
     private composerToolbarItems: HostToolbarItemRef[] = []
@@ -324,7 +324,7 @@ class DanmakuActionsModule extends BaseModule {
         if (this.configWatchReady) return
         this.configWatchReady = true
 
-        watch(
+        const stopEnableWatch = watch(
             () => this.config.enable,
             (enable) => {
                 if (enable) {
@@ -342,7 +342,7 @@ class DanmakuActionsModule extends BaseModule {
             { immediate: true }
         )
 
-        watch(
+        const stopCrybabyWatch = watch(
             () => this.config.crybabyEnabled,
             (enabled) => {
                 if (!enabled) {
@@ -352,6 +352,7 @@ class DanmakuActionsModule extends BaseModule {
             },
             { immediate: true }
         )
+        this.configWatchStops.push(stopEnableWatch, stopCrybabyWatch)
     }
 
     private getDanmakuMessageElement(node: HTMLElement) {
@@ -427,10 +428,6 @@ class DanmakuActionsModule extends BaseModule {
         return 0
     }
 
-    private normalizeMentionUname(value: string): string {
-        return value.replace(/^@+/, '').trim()
-    }
-
     private resolveCounterTextLimit(value: string | null | undefined): number {
         if (!value) return 0
         const matched = value.trim().match(this.composerLimitCounterRegex)
@@ -492,7 +489,7 @@ class DanmakuActionsModule extends BaseModule {
             bodyText: payload.sendContent,
             replyMid: payload.replyMid,
             replyAttr: payload.replyAttr,
-            replyUname: this.normalizeMentionUname(payload.replyUname),
+            replyUname: normalizeMentionUname(payload.replyUname),
             replayDmid: payload.replayDmid
         }
     }
@@ -502,9 +499,7 @@ class DanmakuActionsModule extends BaseModule {
         textarea: HTMLTextAreaElement
     ): ComposerDraft {
         const replyMid = this.parsePositiveIntegerFromUnknown(panel.atUid)
-        const replyUname = this.normalizeMentionUname(
-            panel.atUserName || panel.tempAtUserName || ''
-        )
+        const replyUname = normalizeMentionUname(panel.atUserName || panel.tempAtUserName || '')
         const rawText = textarea.value.replace(/\u00a0/g, ' ')
 
         if (replyMid <= 0 || replyUname.length === 0) {
@@ -539,81 +534,6 @@ class DanmakuActionsModule extends BaseModule {
         }
     }
 
-    private renderComposerDraft(draft: ComposerDraft): string {
-        if (draft.replyMid <= 0 || draft.replyUname.length === 0) {
-            return draft.bodyText
-        }
-
-        const mentionPrefix = `@${draft.replyUname}`
-        if (draft.bodyText.length === 0) {
-            return mentionPrefix
-        }
-
-        if (draft.bodyText.startsWith(' ') || draft.bodyText.startsWith('\n')) {
-            return `${mentionPrefix}${draft.bodyText}`
-        }
-
-        return `${mentionPrefix} ${draft.bodyText}`
-    }
-
-    private canDraftBeSent(draft: ComposerDraft): boolean {
-        return draft.bodyText.trim().length > 0
-    }
-
-    private needsSpaceBetween(left: string, right: string): boolean {
-        if (left.length === 0 || right.length === 0) return false
-        const leftChar = left.charAt(left.length - 1)
-        const rightChar = right[0] ?? ''
-        if (leftChar.length === 0 || rightChar.length === 0) return false
-
-        if (this.boundaryPunctuationRegex.test(leftChar)) return false
-        if (this.boundaryPunctuationRegex.test(rightChar)) return false
-        return true
-    }
-
-    private smartJoinText(left: string, right: string): string {
-        if (left.length === 0) return right
-        if (right.length === 0) return left
-        return this.needsSpaceBetween(left, right) ? `${left} ${right}` : `${left}${right}`
-    }
-
-    private mergeDraftForAppend(
-        currentDraft: ComposerDraft,
-        incomingDraft: ComposerDraft
-    ): ComposerDraft {
-        if (incomingDraft.replyMid > 0 && incomingDraft.replyUname.length > 0) {
-            if (
-                currentDraft.replyMid > 0 &&
-                currentDraft.replyUname.length > 0 &&
-                currentDraft.replyMid === incomingDraft.replyMid
-            ) {
-                return {
-                    ...currentDraft,
-                    bodyText: this.smartJoinText(currentDraft.bodyText, incomingDraft.bodyText)
-                }
-            }
-
-            if (currentDraft.replyMid <= 0 && currentDraft.bodyText.trim().length === 0) {
-                return {
-                    ...incomingDraft
-                }
-            }
-
-            return {
-                ...currentDraft,
-                bodyText: this.smartJoinText(
-                    currentDraft.bodyText,
-                    this.renderComposerDraft(incomingDraft)
-                )
-            }
-        }
-
-        return {
-            ...currentDraft,
-            bodyText: this.smartJoinText(currentDraft.bodyText, incomingDraft.bodyText)
-        }
-    }
-
     private createDanmakuActionPayload(node: HTMLElement): DanmakuActionPayload | null {
         const msgElement = this.getDanmakuMessageElement(node)
         const msgDataset = msgElement?.dataset
@@ -631,7 +551,7 @@ class DanmakuActionsModule extends BaseModule {
                 nodeDataset.replyMid
         )
         const replyMid = mentionReplyMid || datasetReplyMid
-        const replyUname = this.normalizeMentionUname(
+        const replyUname = normalizeMentionUname(
             mentionElement?.dataset.uname?.trim() ??
                 mentionElement?.textContent ??
                 msgDataset?.replyUname?.trim() ??
@@ -837,7 +757,7 @@ class DanmakuActionsModule extends BaseModule {
     }
 
     private applyComposerDraft(context: NativeComposerContext, draft: ComposerDraft): boolean {
-        const nextText = this.renderComposerDraft(draft)
+        const nextText = renderComposerDraft(draft)
         if (!this.isWithinComposerLengthLimit(context.textarea, nextText)) {
             const limit = this.resolveComposerLengthLimit(context.textarea)
             const { notification } = useDiscreteAPI(['notification'])
@@ -884,7 +804,7 @@ class DanmakuActionsModule extends BaseModule {
         }
 
         const currentDraft = this.readComposerDraft(context.panel, context.textarea)
-        const mergedDraft = this.mergeDraftForAppend(currentDraft, incomingDraft)
+        const mergedDraft = mergeDraftForAppend(currentDraft, incomingDraft)
         if (!this.applyComposerDraft(context, mergedDraft)) return false
 
         this.focusComposerAtTextEnd(context.textarea)
@@ -895,230 +815,15 @@ class DanmakuActionsModule extends BaseModule {
         const shouldResetBase =
             !this.composerToolbarRepeatBaseDraft ||
             !this.composerToolbarRepeatLastAppliedDraft ||
-            !this.isSameComposerDraft(currentDraft, this.composerToolbarRepeatLastAppliedDraft)
+            !isSameComposerDraft(currentDraft, this.composerToolbarRepeatLastAppliedDraft)
 
         if (shouldResetBase) {
-            this.composerToolbarRepeatBaseDraft = this.cloneComposerDraft(currentDraft)
+            this.composerToolbarRepeatBaseDraft = cloneComposerDraft(currentDraft)
             this.composerToolbarRepeatLastAppliedDraft = null
         }
 
         const repeatBaseDraft = this.composerToolbarRepeatBaseDraft ?? currentDraft
-        return this.cloneComposerDraft(repeatBaseDraft)
-    }
-
-    private normalizeForDiff(text: string): string {
-        return text.trim()
-    }
-
-    private isWordLikeChar(char: string): boolean {
-        if (char.length === 0) return false
-        return /[0-9A-Za-z\u4E00-\u9FFF]/.test(char)
-    }
-
-    private isSafePunctuationMutationIndex(text: string, index: number): boolean {
-        const leftChar = index > 0 ? text.charAt(index - 1) : ''
-        const rightChar = index < text.length - 1 ? text.charAt(index + 1) : ''
-
-        if (this.isWordLikeChar(leftChar) || this.isWordLikeChar(rightChar)) {
-            return true
-        }
-
-        if (leftChar === ' ' || leftChar === '　' || rightChar === ' ' || rightChar === '　') {
-            return true
-        }
-
-        return false
-    }
-
-    private replaceFirstOutsideSquareBracket(
-        text: string,
-        matcher: (char: string, index: number, source: string) => boolean,
-        replacement: string
-    ): string | null {
-        let bracketDepth = 0
-        for (let index = 0; index < text.length; index += 1) {
-            const char = text.charAt(index)
-            if (char === '[') {
-                bracketDepth += 1
-                continue
-            }
-            if (char === ']') {
-                if (bracketDepth > 0) {
-                    bracketDepth -= 1
-                }
-                continue
-            }
-            if (bracketDepth > 0) {
-                continue
-            }
-
-            if (!matcher(char, index, text)) {
-                continue
-            }
-
-            return `${text.slice(0, index)}${replacement}${text.slice(index + 1)}`
-        }
-
-        return null
-    }
-
-    private replaceFirstOutsideSquareBracketWithReplacer(
-        text: string,
-        matcher: (char: string, index: number, source: string) => boolean,
-        replacement: (char: string, index: number, source: string) => string
-    ): string | null {
-        let bracketDepth = 0
-        for (let index = 0; index < text.length; index += 1) {
-            const char = text.charAt(index)
-            if (char === '[') {
-                bracketDepth += 1
-                continue
-            }
-            if (char === ']') {
-                if (bracketDepth > 0) {
-                    bracketDepth -= 1
-                }
-                continue
-            }
-            if (bracketDepth > 0) {
-                continue
-            }
-
-            if (!matcher(char, index, text)) {
-                continue
-            }
-
-            return `${text.slice(0, index)}${replacement(char, index, text)}${text.slice(index + 1)}`
-        }
-
-        return null
-    }
-
-    private resolveCrybabyHalfwidthRotation(char: string): string | null {
-        switch (char) {
-            case ' ':
-                return ','
-            case '.':
-                return ','
-            case ',':
-                return ';'
-            case ';':
-                return ':'
-            case ':':
-                return '-'
-            case '-':
-                return '.'
-            default:
-                return null
-        }
-    }
-
-    private buildCrybabyReplacementCandidates(baseBody: string): string[] {
-        const candidates: string[] = []
-        const seenBodies = new Set([baseBody])
-        const pushCandidate = (next: string | null) => {
-            if (!next || seenBodies.has(next)) {
-                return
-            }
-            candidates.push(next)
-            seenBodies.add(next)
-        }
-
-        const normalizedHalfwidthCandidate =
-            this.replaceFirstOutsideSquareBracket(baseBody, (char) => char === '　', ' ') ??
-            this.replaceFirstOutsideSquareBracket(
-                baseBody,
-                (char, index, source) =>
-                    char === '，' && this.isSafePunctuationMutationIndex(source, index),
-                ','
-            ) ??
-            this.replaceFirstOutsideSquareBracket(
-                baseBody,
-                (char, index, source) =>
-                    char === '。' && this.isSafePunctuationMutationIndex(source, index),
-                '.'
-            )
-
-        pushCandidate(normalizedHalfwidthCandidate)
-
-        let currentBody = normalizedHalfwidthCandidate ?? baseBody
-        for (let step = 0; step < this.crybabySuffixCandidates.length; step += 1) {
-            const nextBody = this.replaceFirstOutsideSquareBracketWithReplacer(
-                currentBody,
-                (char, index, source) =>
-                    this.resolveCrybabyHalfwidthRotation(char) !== null &&
-                    this.isSafePunctuationMutationIndex(source, index),
-                (char) => this.resolveCrybabyHalfwidthRotation(char) ?? char
-            )
-
-            if (!nextBody || seenBodies.has(nextBody)) {
-                break
-            }
-
-            pushCandidate(nextBody)
-            currentBody = nextBody
-        }
-
-        return candidates
-    }
-
-    private isSameComposerDraft(left: ComposerDraft, right: ComposerDraft): boolean {
-        return (
-            left.bodyText === right.bodyText &&
-            left.replyMid === right.replyMid &&
-            left.replyAttr === right.replyAttr &&
-            left.replyUname === right.replyUname &&
-            left.replayDmid === right.replayDmid
-        )
-    }
-
-    private cloneComposerDraft(draft: ComposerDraft): ComposerDraft {
-        return {
-            ...draft
-        }
-    }
-
-    private buildCrybabyDraftCycle(
-        baseDraft: ComposerDraft,
-        textarea: HTMLTextAreaElement
-    ): ComposerDraft[] {
-        const baseBody = baseDraft.bodyText
-        const baseNormalized = this.normalizeForDiff(baseBody)
-        if (baseNormalized.length === 0) {
-            return []
-        }
-
-        const maxLength = this.resolveComposerLengthLimit(textarea)
-        const bodyCandidates = this.crybabySuffixCandidates
-            .map((suffix) => this.smartJoinText(baseBody, suffix))
-            .filter(
-                (bodyText, index, candidates) =>
-                    this.normalizeForDiff(bodyText) !== baseNormalized &&
-                    candidates.indexOf(bodyText) === index
-            )
-            .filter((bodyText) => {
-                const draft: ComposerDraft = {
-                    ...baseDraft,
-                    bodyText
-                }
-                return getDanmakuLength(this.renderComposerDraft(draft)) <= maxLength
-            })
-
-        const finalBodyCycle =
-            bodyCandidates.length > 0
-                ? bodyCandidates
-                : this.buildCrybabyReplacementCandidates(baseBody)
-
-        const cycleDrafts = [baseBody, ...finalBodyCycle].map((bodyText) => ({
-            ...baseDraft,
-            bodyText
-        }))
-
-        return cycleDrafts.filter(
-            (draft, index, drafts) =>
-                drafts.findIndex((candidate) => this.isSameComposerDraft(candidate, draft)) ===
-                index
-        )
+        return cloneComposerDraft(repeatBaseDraft)
     }
 
     private createCrybabyDraft(
@@ -1127,13 +832,16 @@ class DanmakuActionsModule extends BaseModule {
     ): ComposerDraft | null {
         const currentCycle = this.crybabyDraftCycle
         let cycleIndex = currentCycle.findIndex((draft) =>
-            this.isSameComposerDraft(draft, lastDraft)
+            isSameComposerDraft(draft, lastDraft)
         )
 
         if (cycleIndex < 0) {
-            this.crybabyDraftCycle = this.buildCrybabyDraftCycle(lastDraft, textarea)
+            this.crybabyDraftCycle = buildCrybabyDraftCycle(
+                lastDraft,
+                this.resolveComposerLengthLimit(textarea)
+            )
             cycleIndex = this.crybabyDraftCycle.findIndex((draft) =>
-                this.isSameComposerDraft(draft, lastDraft)
+                isSameComposerDraft(draft, lastDraft)
             )
         }
 
@@ -1143,7 +851,7 @@ class DanmakuActionsModule extends BaseModule {
         }
 
         const nextIndex = (cycleIndex + 1) % this.crybabyDraftCycle.length
-        return this.cloneComposerDraft(this.crybabyDraftCycle[nextIndex])
+        return cloneComposerDraft(this.crybabyDraftCycle[nextIndex])
     }
 
     private disableCrybabyWithNotice() {
@@ -1198,7 +906,7 @@ class DanmakuActionsModule extends BaseModule {
         if (!isTrusted || this.internalSendGuard) return
 
         const draft = this.readComposerDraft(context.panel, context.textarea)
-        if (!this.canDraftBeSent(draft)) {
+        if (!canDraftBeSent(draft)) {
             return
         }
 
@@ -1680,7 +1388,7 @@ class DanmakuActionsModule extends BaseModule {
     private updateComposerToolbarState() {
         const context = this.getNativeComposerContext()
         const hasDraft = Boolean(
-            context && this.canDraftBeSent(this.readComposerDraft(context.panel, context.textarea))
+            context && canDraftBeSent(this.readComposerDraft(context.panel, context.textarea))
         )
         const repeatButton = this.composerToolbarItems[1]?.button
         const clearButton = this.composerToolbarItems[2]?.button
@@ -1753,7 +1461,7 @@ class DanmakuActionsModule extends BaseModule {
         if (!context) return
 
         const currentDraft = this.readComposerDraft(context.panel, context.textarea)
-        if (!this.canDraftBeSent(currentDraft)) {
+        if (!canDraftBeSent(currentDraft)) {
             this.resetComposerToolbarRepeatState()
             const { notification } = useDiscreteAPI(['notification'])
             notification.error({
@@ -1766,12 +1474,12 @@ class DanmakuActionsModule extends BaseModule {
         }
 
         const repeatBaseDraft = this.resolveComposerToolbarRepeatBaseDraft(currentDraft)
-        const mergedDraft = this.mergeDraftForAppend(currentDraft, repeatBaseDraft)
+        const mergedDraft = mergeDraftForAppend(currentDraft, repeatBaseDraft)
         if (!this.applyComposerDraft(context, mergedDraft)) {
             return
         }
 
-        this.composerToolbarRepeatLastAppliedDraft = this.cloneComposerDraft(mergedDraft)
+        this.composerToolbarRepeatLastAppliedDraft = cloneComposerDraft(mergedDraft)
     }
 
     private async copyPayloadToClipboardAndComposer(payload: DanmakuActionPayload) {
@@ -1968,6 +1676,19 @@ class DanmakuActionsModule extends BaseModule {
     public async run() {
         this.watchConfigState()
         this.ensureDanmakuObserver()
+    }
+
+    public dispose(): void {
+        this.configWatchStops.splice(0).forEach((stop) => stop())
+        this.configWatchReady = false
+        this.dmObserver?.disconnect()
+        this.dmObserver = null
+        this.stopWaitingForDanmakuArea()
+        this.stopWaitingForComposerArea()
+        this.clearPendingSendIntent()
+        this.unbindNativeComposerListeners()
+        this.clearComposerToolbar()
+        this.clearDirectActionButtons()
     }
 }
 
