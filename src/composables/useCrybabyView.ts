@@ -8,33 +8,16 @@ import { useBiliStore } from '@/stores/useBiliStore'
 import { useModuleStore } from '@/stores/useModuleStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { useDiscreteAPI } from '@/utils/ui'
-import { DEFAULT_DANMAKU_LENGTH_LIMIT, getDanmakuLength } from '@/utils/danmakuLength'
+import { getDanmakuLength } from '@/utils/danmakuLength'
 import {
     canDraftBeSent,
     cloneComposerDraft,
     isSameComposerDraft,
     mergeDraftForAppend,
-    normalizeMentionUname,
-    renderComposerDraft,
     type ComposerDraft
 } from '@/utils/danmaku/composerDraft'
 import { buildCrybabyDraftCycle } from '@/utils/danmaku/crybabyCycle'
-
-interface NativeChatControlPanelVm {
-    atUserName: string
-    tempAtUserName: string
-    atUid: unknown
-    atReplyDmId: string
-    atIsMystery: boolean
-    chatInput: string
-    clearAtInfo?: () => void
-}
-
-interface NativeComposerContext {
-    panel: NativeChatControlPanelVm
-    textarea: HTMLTextAreaElement
-    container: HTMLElement
-}
+import { HostComposerAdapter, type HostComposerContext } from '@/utils/dom/hostComposer'
 
 type EditorActionTone = 'surface' | 'primary' | 'dangerSurface'
 
@@ -50,222 +33,9 @@ export type CrybabyEditorAction = {
     onDisabledClick?: () => void
 }
 
-const DEFAULT_COMPOSER_LIMIT = DEFAULT_DANMAKU_LENGTH_LIMIT
-const composerLimitCounterRegex = /^\s*\d+\s*\/\s*(\d+)\s*$/
 const SEND_LOCK_DURATION_MS = 1000
 const SEND_LOCK_TOAST_COOLDOWN_MS = 900
-
-const parsePositiveInteger = (value: string | undefined): number => {
-    if (!value) return 0
-    const parsed = Number.parseInt(value, 10)
-    if (!Number.isFinite(parsed) || parsed <= 0) {
-        return 0
-    }
-    return parsed
-}
-
-const parsePositiveIntegerFromUnknown = (value: unknown): number => {
-    if (typeof value === 'number' && Number.isFinite(value)) {
-        return value > 0 ? Math.floor(value) : 0
-    }
-    if (typeof value === 'string') {
-        return parsePositiveInteger(value)
-    }
-    return 0
-}
-
-const isNativeChatControlPanelVm = (value: unknown): value is NativeChatControlPanelVm => {
-    if (!value || typeof value !== 'object') return false
-
-    const candidate = value as Record<string, unknown>
-    return (
-        typeof candidate.atUserName === 'string' &&
-        typeof candidate.tempAtUserName === 'string' &&
-        typeof candidate.atReplyDmId === 'string' &&
-        typeof candidate.atIsMystery === 'boolean' &&
-        typeof candidate.chatInput === 'string' &&
-        'atUid' in candidate
-    )
-}
-
-const getNativeComposerContext = (): NativeComposerContext | null => {
-    if (typeof document === 'undefined') return null
-
-    const panelElement = document.querySelector<HTMLElement>('.chat-control-panel') as
-        | (HTMLElement & { __vue__?: unknown })
-        | null
-    if (!panelElement || !isNativeChatControlPanelVm(panelElement.__vue__)) {
-        return null
-    }
-
-    const panel = panelElement.__vue__
-    const closestContainer =
-        typeof panelElement.closest === 'function'
-            ? panelElement.closest<HTMLElement>('.chat-input-ctnr')
-            : null
-    const scopedContainer =
-        closestContainer ?? document.querySelector<HTMLElement>('.chat-input-ctnr')
-    const textarea =
-        scopedContainer?.querySelector<HTMLTextAreaElement>('textarea.chat-input') ??
-        document.querySelector<HTMLTextAreaElement>('.chat-input-ctnr textarea.chat-input')
-    const container =
-        scopedContainer ??
-        (typeof textarea?.closest === 'function'
-            ? textarea.closest<HTMLElement>('.chat-input-ctnr')
-            : null) ??
-        panelElement
-
-    if (!textarea) return null
-
-    return {
-        panel,
-        textarea,
-        container
-    }
-}
-
-const findNativeSendButton = (scope: ParentNode): HTMLButtonElement | null => {
-    const queryRoot =
-        typeof (scope as { querySelectorAll?: unknown }).querySelectorAll === 'function'
-            ? scope
-            : document
-    const candidates = Array.from(queryRoot.querySelectorAll<HTMLButtonElement>('button'))
-    const textMatched = candidates.find((button) => button.textContent?.trim() === '发送')
-    if (textMatched) {
-        return textMatched
-    }
-
-    const sendLike = candidates.find((button) => {
-        const className = button.className || ''
-        const report = button.getAttribute('data-report') || ''
-        return /send/i.test(className) || /send/i.test(report)
-    })
-    if (sendLike) {
-        return sendLike
-    }
-
-    return (
-        Array.from(document.querySelectorAll<HTMLButtonElement>('.control-panel-ctnr button')).find(
-            (button) => button.textContent?.trim() === '发送'
-        ) ?? null
-    )
-}
-
-const setNativeChatInputValue = (textarea: HTMLTextAreaElement, value: string) => {
-    const valueSetter = Object.getOwnPropertyDescriptor(
-        window.HTMLTextAreaElement.prototype,
-        'value'
-    )?.set
-
-    if (valueSetter) {
-        valueSetter.call(textarea, value)
-    } else {
-        textarea.value = value
-    }
-
-    textarea.dispatchEvent(new Event('input', { bubbles: true }))
-    textarea.dispatchEvent(new Event('change', { bubbles: true }))
-}
-
-const clearReplyState = (panel: NativeChatControlPanelVm) => {
-    panel.clearAtInfo?.()
-    panel.atUserName = ''
-    panel.tempAtUserName = ''
-    panel.atUid = 0
-    panel.atReplyDmId = ''
-    panel.atIsMystery = false
-}
-
-const resolveDefaultComposerLimit = (storeLimit: number | null | undefined) => {
-    const normalized = Number(storeLimit)
-    if (Number.isFinite(normalized) && normalized > 0) {
-        return Math.floor(normalized)
-    }
-    return DEFAULT_COMPOSER_LIMIT
-}
-
-const resolveCounterTextLimit = (value: string | null | undefined): number => {
-    if (!value) return 0
-    const matched = value.trim().match(composerLimitCounterRegex)
-    if (!matched) return 0
-    return parsePositiveInteger(matched[1])
-}
-
-const resolveComposerLengthLimitFromContainer = (container: ParentNode | null): number => {
-    if (!container || typeof container.querySelectorAll !== 'function') {
-        return 0
-    }
-
-    const directCounter = container.querySelector<HTMLElement>('.input-limit-hint')
-    const directCounterLimit = resolveCounterTextLimit(directCounter?.textContent)
-    if (directCounterLimit > 0) {
-        return directCounterLimit
-    }
-
-    const candidates = Array.from(container.querySelectorAll<HTMLElement>('span, div'))
-    for (const candidate of candidates) {
-        const candidateLimit = resolveCounterTextLimit(candidate.textContent)
-        if (candidateLimit > 0) {
-            return candidateLimit
-        }
-    }
-
-    return 0
-}
-
-const resolveComposerLengthLimit = (
-    textarea: HTMLTextAreaElement | null,
-    storeLimit: number | null | undefined,
-    container?: ParentNode | null
-) => {
-    const counterLimit = resolveComposerLengthLimitFromContainer(
-        container ??
-            (typeof textarea?.closest === 'function'
-                ? textarea.closest<HTMLElement>('.chat-input-ctnr')
-                : null)
-    )
-    if (counterLimit > 0) {
-        return counterLimit
-    }
-
-    const textareaLimit = Number(textarea?.maxLength)
-    if (Number.isFinite(textareaLimit) && textareaLimit > 0) {
-        return Math.floor(textareaLimit)
-    }
-    return resolveDefaultComposerLimit(storeLimit)
-}
-
-const readComposerDraft = (
-    panel: NativeChatControlPanelVm,
-    textarea: HTMLTextAreaElement
-): ComposerDraft => {
-    const replyMid = parsePositiveIntegerFromUnknown(panel.atUid)
-    const replyUname = normalizeMentionUname(panel.atUserName || panel.tempAtUserName || '')
-    const rawText = textarea.value.replace(/\u00a0/g, ' ')
-
-    if (replyMid <= 0 || replyUname.length === 0) {
-        return {
-            bodyText: rawText,
-            replyMid: 0,
-            replyAttr: 0,
-            replyUname: '',
-            replayDmid: ''
-        }
-    }
-
-    const mentionPrefix = `@${replyUname}`
-    const bodyText = rawText.startsWith(mentionPrefix)
-        ? rawText.slice(mentionPrefix.length)
-        : rawText
-
-    return {
-        bodyText,
-        replyMid,
-        replyAttr: Number(panel.atIsMystery),
-        replyUname,
-        replayDmid: panel.atReplyDmId || ''
-    }
-}
+const hostComposer = new HostComposerAdapter()
 
 const toHostToolbarIconMarkup = (svgMarkup: string) =>
     svgMarkup.includes('class="hazelspam-host-toolbar-icon"')
@@ -284,7 +54,9 @@ export const useCrybabyView = () => {
 
     const isNativeComposerReady = ref(false)
     const composerText = ref('')
-    const composerLengthLimit = ref(resolveDefaultComposerLimit(biliStore.danmakuLengthLimit))
+    const composerLengthLimit = ref(
+        hostComposer.resolveLengthLimit(null, biliStore.danmakuLengthLimit)
+    )
 
     let syncTimer: number | null = null
     let boundTextarea: HTMLTextAreaElement | null = null
@@ -333,7 +105,7 @@ export const useCrybabyView = () => {
             return
         }
 
-        composerLengthLimit.value = resolveComposerLengthLimit(
+        composerLengthLimit.value = hostComposer.resolveLengthLimit(
             target,
             biliStore.danmakuLengthLimit,
             target.closest<HTMLElement>('.chat-input-ctnr')
@@ -343,16 +115,19 @@ export const useCrybabyView = () => {
     }
 
     const refreshNativeComposerBinding = () => {
-        const context = getNativeComposerContext()
+        const context = hostComposer.getContext()
         if (!context) {
             isNativeComposerReady.value = false
-            composerLengthLimit.value = resolveDefaultComposerLimit(biliStore.danmakuLengthLimit)
+            composerLengthLimit.value = hostComposer.resolveLengthLimit(
+                null,
+                biliStore.danmakuLengthLimit
+            )
             detachNativeTextareaListener()
             return
         }
 
         isNativeComposerReady.value = true
-        composerLengthLimit.value = resolveComposerLengthLimit(
+        composerLengthLimit.value = hostComposer.resolveLengthLimit(
             context.textarea,
             biliStore.danmakuLengthLimit,
             context.container
@@ -402,7 +177,7 @@ export const useCrybabyView = () => {
         if (cycleIndex < 0) {
             crybabyDraftCycle = buildCrybabyDraftCycle(
                 lastDraft,
-                resolveComposerLengthLimit(textarea, biliStore.danmakuLengthLimit)
+                hostComposer.resolveLengthLimit(textarea, biliStore.danmakuLengthLimit)
             )
             cycleIndex = crybabyDraftCycle.findIndex((draft) =>
                 isSameComposerDraft(draft, lastDraft)
@@ -430,70 +205,54 @@ export const useCrybabyView = () => {
     }
 
     const applyComposerDraft = (
-        context: NativeComposerContext,
+        context: HostComposerContext,
         draft: ComposerDraft,
         overflowTitle: string
     ) => {
-        const nextText = renderComposerDraft(draft)
-        const limit = resolveComposerLengthLimit(context.textarea, biliStore.danmakuLengthLimit)
-
-        if (getDanmakuLength(nextText) > limit) {
+        const result = hostComposer.writeDraft(context, draft, biliStore.danmakuLengthLimit)
+        if (!result.success) {
             notification.error({
                 title: overflowTitle,
-                content: `内容超出字符数上限 (${limit})`,
+                content: `内容超出字符数上限 (${result.limit})`,
                 closable: false,
                 duration: 3000
             })
             return false
         }
-
-        if (draft.replyMid > 0 && draft.replyUname.length > 0) {
-            const mentionPrefix = `@${draft.replyUname}`
-            context.panel.clearAtInfo?.()
-            context.panel.atUserName = mentionPrefix
-            context.panel.tempAtUserName = mentionPrefix
-            context.panel.atUid = draft.replyMid
-            context.panel.atReplyDmId = draft.replayDmid
-            context.panel.atIsMystery = draft.replyAttr > 0
-        } else {
-            clearReplyState(context.panel)
-        }
-
-        setNativeChatInputValue(context.textarea, nextText)
-        syncComposerTextFromNative(nextText)
+        syncComposerTextFromNative(result.text)
         return true
     }
 
     const applyPlainComposerText = (nextValue: string) => {
-        const context = getNativeComposerContext()
+        const context = hostComposer.getContext()
         if (!context) {
             isNativeComposerReady.value = false
             return
         }
 
-        composerLengthLimit.value = resolveComposerLengthLimit(
+        composerLengthLimit.value = hostComposer.resolveLengthLimit(
             context.textarea,
             biliStore.danmakuLengthLimit,
             context.container
         )
 
-        const replyMid = parsePositiveIntegerFromUnknown(context.panel.atUid)
-        const replyUname = normalizeMentionUname(
-            context.panel.atUserName || context.panel.tempAtUserName || ''
-        )
-        const mentionPrefix = replyUname.length > 0 ? `@${replyUname}` : ''
+        const currentDraft = hostComposer.readDraft(context.panel, context.textarea)
+        const mentionPrefix =
+            currentDraft.replyUname.length > 0 ? `@${currentDraft.replyUname}` : ''
         const shouldKeepReplyState =
-            replyMid > 0 && mentionPrefix.length > 0 && nextValue.startsWith(mentionPrefix)
+            currentDraft.replyMid > 0 &&
+            mentionPrefix.length > 0 &&
+            nextValue.startsWith(mentionPrefix)
 
         if (!shouldKeepReplyState) {
-            clearReplyState(context.panel)
+            hostComposer.clearReplyState(context.panel)
         }
 
         if (context.textarea.value === nextValue) {
             return
         }
 
-        setNativeChatInputValue(context.textarea, nextValue)
+        hostComposer.setInputValue(context.textarea, nextValue)
     }
 
     const resolveRepeatBaseDraft = (currentDraft: ComposerDraft) => {
@@ -549,7 +308,7 @@ export const useCrybabyView = () => {
     const insertEmojiToComposer = (emoji: string) => {
         if (emoji.trim().length === 0) return
 
-        const context = getNativeComposerContext()
+        const context = hostComposer.getContext()
         if (!context) {
             message.error('未找到直播间输入框')
             isNativeComposerReady.value = false
@@ -568,7 +327,7 @@ export const useCrybabyView = () => {
         const insertFrom = Math.max(0, selectionStart)
         const insertTo = Math.max(insertFrom, selectionEnd)
         const nextValue = currentValue.slice(0, insertFrom) + emoji + currentValue.slice(insertTo)
-        const limit = resolveComposerLengthLimit(
+        const limit = hostComposer.resolveLengthLimit(
             context.textarea,
             biliStore.danmakuLengthLimit,
             context.container
@@ -583,7 +342,7 @@ export const useCrybabyView = () => {
             return
         }
 
-        setNativeChatInputValue(context.textarea, nextValue)
+        hostComposer.setInputValue(context.textarea, nextValue)
         syncComposerTextFromNative(nextValue)
 
         const nextCursor = insertFrom + emoji.length
@@ -592,7 +351,7 @@ export const useCrybabyView = () => {
     }
 
     const repeatCurrentDanmaku = () => {
-        const context = getNativeComposerContext()
+        const context = hostComposer.getContext()
         if (!context) {
             notification.error({
                 title: '增加重复弹幕失败',
@@ -604,7 +363,7 @@ export const useCrybabyView = () => {
             return
         }
 
-        const currentDraft = readComposerDraft(context.panel, context.textarea)
+        const currentDraft = hostComposer.readDraft(context.panel, context.textarea)
         if (!canDraftBeSent(currentDraft)) {
             resetRepeatDraftState()
             notification.error({
@@ -645,7 +404,7 @@ export const useCrybabyView = () => {
     }
 
     const clearComposerText = () => {
-        const context = getNativeComposerContext()
+        const context = hostComposer.getContext()
         if (!context) {
             message.error('未找到直播间输入框')
             isNativeComposerReady.value = false
@@ -653,8 +412,8 @@ export const useCrybabyView = () => {
         }
 
         resetRepeatDraftState()
-        clearReplyState(context.panel)
-        setNativeChatInputValue(context.textarea, '')
+        hostComposer.clearReplyState(context.panel)
+        hostComposer.setInputValue(context.textarea, '')
         syncComposerTextFromNative('')
     }
 
@@ -664,14 +423,14 @@ export const useCrybabyView = () => {
             return
         }
 
-        const context = getNativeComposerContext()
+        const context = hostComposer.getContext()
         if (!context) {
             message.error('未找到直播间输入框')
             isNativeComposerReady.value = false
             return
         }
 
-        const sendButton = findNativeSendButton(context.container)
+        const sendButton = hostComposer.findSendButton(context.container)
         if (!sendButton) {
             message.error('未找到发送按钮')
             return
@@ -687,7 +446,7 @@ export const useCrybabyView = () => {
             return
         }
 
-        const currentDraft = readComposerDraft(context.panel, context.textarea)
+        const currentDraft = hostComposer.readDraft(context.panel, context.textarea)
         if (!canDraftBeSent(currentDraft)) {
             notification.error({
                 title: '发送失败',
@@ -706,7 +465,7 @@ export const useCrybabyView = () => {
         }
 
         window.setTimeout(() => {
-            const latestContext = getNativeComposerContext()
+            const latestContext = hostComposer.getContext()
             if (!latestContext || latestContext.textarea.value.trim().length > 0) {
                 return
             }
@@ -785,7 +544,7 @@ export const useCrybabyView = () => {
         () => biliStore.danmakuLengthLimit,
         (limit) => {
             if (!isNativeComposerReady.value) {
-                composerLengthLimit.value = resolveDefaultComposerLimit(limit)
+                composerLengthLimit.value = hostComposer.resolveLengthLimit(null, limit)
             }
         }
     )
