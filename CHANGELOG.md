@@ -10,9 +10,24 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+### Fixed
+
+## [1.4.0] - 2026-12-07
+
+### Added
+
+- 新增「HazelSpam 配色方案」，提供 Jellora - 青冻满樱（默认）和 Melovely - 蜜瓜甜恋。支持中英文搜索、浅深双色预览与自动保存。
+
+### Changed
+
 - 暂时撤下“直播间深浅主题与浏览器同步”。HazelSpam 面板仍可跟随 B 站直播间主题或手动选择深浅模式，直播间主题由 B 站控制。
+- 统一本地开发、CI 和 Pages 构建的 Node.js 24 环境。
+- 按模块隔离启动失败和重试，统一清理运行时监听和任务，并在弹幕快捷操作与 Crybaby 中复用宿主输入框适配及草稿逻辑。
 
 ### Fixed
+
+- 修复切换配色后部分控件仍使用旧颜色的问题，统一按钮字号。
+- 修复横向提示箭头的接缝，移除设置提示区域的问号光标，对齐「关于」和「重置」区域的胶囊按钮宽度。
 
 ## [1.3.2] - 2026-12-03
 
