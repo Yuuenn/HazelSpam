@@ -14,28 +14,6 @@
 }
 
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
-    :is(.p-inputtext, .p-textarea, .p-inputnumber-input) {
-    background: var(--hazelspam-color-field-bg, var(--p-form-field-background));
-    border-color: var(--hazelspam-color-field-border, var(--p-form-field-border-color));
-    color: var(--hazelspam-color-field-text, var(--p-form-field-color));
-}
-
-:is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
-    :is(.p-inputtext, .p-textarea, .p-inputnumber-input)::placeholder {
-    color: var(--hazelspam-color-field-placeholder, var(--p-form-field-placeholder-color));
-}
-
-:is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
-    :is(.p-inputtext, .p-textarea, .p-inputnumber-input):hover {
-    border-color: var(--hazelspam-color-field-hover-border, var(--p-form-field-hover-border-color));
-}
-
-:is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
-    :is(.p-inputtext, .p-textarea, .p-inputnumber-input):focus {
-    border-color: var(--hazelspam-color-field-focus-border, var(--p-form-field-focus-border-color));
-}
-
-:is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
     :is(.emotion-pack-item__name, .emotion-pack-item__text small, .emotion-grid-item__text) {
     transition: color var(--hazelspam-motion-duration-fast, 0.12s)
         var(--hazelspam-motion-ease-standard, ease);

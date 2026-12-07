@@ -16,6 +16,14 @@ class BaseModule {
     public run(): void | Promise<void> {
         throw new Error('Method not implemented.')
     }
+
+    public start(): void | Promise<void> {
+        return this.run()
+    }
+
+    public dispose(): void | Promise<void> {
+        return undefined
+    }
 }
 
 export default BaseModule

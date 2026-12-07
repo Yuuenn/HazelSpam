@@ -13,6 +13,7 @@
 .hazelspam-toast,
 .hazelspam-tooltip,
 .hazelspam-tooltip-up,
+.hazelspam-select-overlay,
 .hazelspam_app_btn,
 .hazelspam-host-toolbar-item,
 .hazelspam-host-toolbar-btn {
@@ -69,7 +70,7 @@
     --hazelspam-size-brand-icon: 25px;
     --hazelspam-size-help-trigger: 22px;
     --hazelspam-size-tooltip-gap: 10px;
-    --hazelspam-size-tooltip-arrow-offset: 4px;
+    --hazelspam-size-tooltip-arrow-overlap: 1px;
     --hazelspam-size-tooltip-nudge: 2px;
     --hazelspam-size-tooltip-arrow-height: 5px;
     --hazelspam-size-tooltip-arrow-width: 6px;
@@ -79,6 +80,12 @@
     --hazelspam-size-preview-title-height: 22px;
     --hazelspam-size-editor-font: 17px;
     --hazelspam-size-collection-row-height: 30px;
+    --hazelspam-size-select-trigger-height: 36px;
+    --hazelspam-size-select-search-height: 34px;
+    --hazelspam-size-select-option-height: 32px;
+    --hazelspam-size-select-list-max-height: min(14rem, 35dvh);
+    --hazelspam-size-select-swatch-width: 22px;
+    --hazelspam-size-select-swatch-height: 14px;
     --hazelspam-size-sort-row-height: 28px;
     --hazelspam-size-button-compact-height: 30px;
     --hazelspam-size-tool-button: 24px;
@@ -95,6 +102,9 @@
     --hazelspam-shadow-shell:
         0 14px 32px color-mix(in srgb, var(--hazelspam-color-shadow-outer, #000) 22%, transparent),
         0 1px 0 color-mix(in srgb, var(--hazelspam-color-shadow-inner, #fff) 75%, transparent) inset;
+    --hazelspam-shadow-select-overlay:
+        0 var(--hazelspam-space-sm) var(--hazelspam-space-4xl)
+        color-mix(in srgb, var(--hazelspam-color-shadow-outer) 20%, transparent);
     --hazelspam-shadow-badge-ring: 0 0 0 1px
         color-mix(in srgb, var(--hazelspam-color-tooltip-bg, #0f172a) 18%, transparent);
 

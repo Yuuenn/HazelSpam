@@ -3,6 +3,7 @@ import FileUpload from 'primevue/fileupload'
 import SelectButton from 'primevue/selectbutton'
 import ToggleSwitch from 'primevue/toggleswitch'
 import AppButton from './AppButton.vue'
+import SkinSelect from './SkinSelect.vue'
 import { useSettingView } from '@/composables/useSettingView'
 import {
     PRODUCT_AUTHOR,
@@ -56,7 +57,7 @@ const {
                         <div class="setting-control-item setting-control-item--switch">
                             <label class="setting-control-label">移除弹幕栏滚动条</label>
                             <span
-                                class="setting-control-trigger setting-control-trigger--hint"
+                                class="setting-control-trigger"
                                 v-tooltip.bottom="tooltipBindings.hideDanmakuHistoryScrollbar"
                             >
                                 <ToggleSwitch
@@ -68,7 +69,7 @@ const {
                         <div class="setting-control-item setting-control-item--switch">
                             <label class="setting-control-label">自动获取更新信息</label>
                             <span
-                                class="setting-control-trigger setting-control-trigger--hint"
+                                class="setting-control-trigger"
                                 v-tooltip.bottom="tooltipBindings.autoCheckUpdate"
                             >
                                 <ToggleSwitch
@@ -82,7 +83,7 @@ const {
                         <div class="setting-control-item setting-control-item--switch">
                             <label class="setting-control-label">打开直播间后自动发车</label>
                             <span
-                                class="setting-control-trigger setting-control-trigger--hint"
+                                class="setting-control-trigger"
                                 v-tooltip.bottom="tooltipBindings.saveSpamStatus"
                             >
                                 <ToggleSwitch
@@ -104,7 +105,7 @@ const {
                         <div class="setting-control-grid setting-control-grid--single">
                             <div class="setting-control-item">
                                 <span
-                                    class="setting-control-trigger setting-control-trigger--block setting-control-trigger--hint"
+                                    class="setting-control-trigger setting-control-trigger--block"
                                     v-tooltip.bottom="tooltipBindings.exportAllTextTabs"
                                 >
                                     <AppButton
@@ -119,7 +120,7 @@ const {
 
                             <div class="setting-control-item">
                                 <span
-                                    class="setting-control-trigger setting-control-trigger--block setting-control-trigger--hint"
+                                    class="setting-control-trigger setting-control-trigger--block"
                                     v-tooltip.bottom="tooltipBindings.importTextTabs"
                                 >
                                     <FileUpload
@@ -149,7 +150,7 @@ const {
                         <div class="setting-control-item">
                             <label class="setting-control-label">{{ PRODUCT_NAME }} 深浅主题</label>
                             <div
-                                class="setting-control-trigger setting-control-trigger--block setting-control-trigger--hint"
+                                class="setting-control-trigger setting-control-trigger--block"
                                 v-tooltip.bottom="tooltipBindings.pluginTheme"
                             >
                                 <SelectButton
@@ -169,15 +170,11 @@ const {
                                 </SelectButton>
                             </div>
                         </div>
-
-                        <div class="setting-control-item setting-control-item--switch">
-                            <label class="setting-control-label">直播间深浅主题与浏览器同步</label>
-                            <span
-                                class="setting-control-trigger setting-control-trigger--hint"
-                                v-tooltip.bottom="tooltipBindings.syncHostThemeWithBrowser"
-                            >
-                                <ToggleSwitch v-model="uiStore.uiConfig.syncHostThemeWithBrowser" />
+                        <div class="setting-control-item">
+                            <span id="hazelspam-skin-label" class="setting-control-label">
+                                {{ PRODUCT_NAME }} 配色方案
                             </span>
+                            <SkinSelect />
                         </div>
                     </div>
                 </section>
@@ -241,7 +238,7 @@ const {
                         <div class="setting-control-grid setting-control-grid--single">
                             <div class="setting-control-item">
                                 <span
-                                    class="setting-control-trigger setting-control-trigger--block setting-control-trigger--hint"
+                                    class="setting-control-trigger setting-control-trigger--block"
                                     v-tooltip.bottom="tooltipBindings.resetUserSettings"
                                 >
                                     <AppButton
@@ -269,7 +266,7 @@ const {
 
                             <div class="setting-control-item">
                                 <span
-                                    class="setting-control-trigger setting-control-trigger--block setting-control-trigger--hint"
+                                    class="setting-control-trigger setting-control-trigger--block"
                                     v-tooltip.bottom="tooltipBindings.resetAll"
                                 >
                                     <AppButton
@@ -432,10 +429,6 @@ const {
     align-items: flex-start;
 }
 
-.setting-control-item--hint {
-    cursor: help;
-}
-
 .setting-control-label {
     font-size: var(--hazelspam-type-size-body-sm);
     font-weight: var(--hazelspam-type-weight-medium);
@@ -450,10 +443,6 @@ const {
 
 .setting-control-trigger--block {
     width: 100%;
-}
-
-.setting-control-trigger--hint {
-    cursor: help;
 }
 
 .setting-control-item small {
@@ -479,6 +468,7 @@ const {
 }
 
 .setting-theme-select {
+    --hazelspam-control-font-size: var(--hazelspam-type-size-body-sm);
     width: 100%;
     display: flex;
     gap: var(--hazelspam-space-xs);
@@ -566,16 +556,11 @@ const {
     justify-content: center;
     gap: var(--hazelspam-space-xs);
     width: 100%;
-    font-size: var(--hazelspam-type-size-caption);
     font-weight: var(--hazelspam-type-weight-medium);
 }
 
-.setting-theme-option span {
-    font-size: inherit;
-}
-
 .setting-theme-option i {
-    font-size: var(--hazelspam-type-size-caption);
+    font-size: inherit;
     color: inherit;
 }
 
@@ -699,7 +684,6 @@ const {
 
 .about-actions {
     width: 100%;
-    max-width: 460px;
     display: flex;
     flex-direction: column;
     gap: var(--hazelspam-space-md);
@@ -743,8 +727,7 @@ const {
         align-items: stretch;
     }
 
-    .about-main,
-    .about-actions {
+    .about-main {
         max-width: none;
     }
 

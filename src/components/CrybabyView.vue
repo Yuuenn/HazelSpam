@@ -57,7 +57,7 @@ const handleEditorActionClick = (action: CrybabyEditorAction) => {
                 <div class="control-item control-item--switch">
                     <label class="control-label">将 Crybaby 按钮注入弹幕工具栏</label>
                     <span
-                        class="control-trigger control-trigger--hint"
+                        class="control-trigger"
                         v-tooltip.bottom="injectToolbarTooltipBinding"
                     >
                         <ToggleSwitch v-model="isCrybabyModeEnabled" />
@@ -83,6 +83,7 @@ const handleEditorActionClick = (action: CrybabyEditorAction) => {
                         }"
                     >
                         <AppButton
+                            app-style="icon"
                             :tone="action.tone"
                             class="tool-btn p-button-icon-only crybaby-editor-btn"
                             :class="{
@@ -107,6 +108,7 @@ const handleEditorActionClick = (action: CrybabyEditorAction) => {
                         v-tooltip.bottom="insertEmojiTooltipBinding"
                     >
                         <AppButton
+                            app-style="icon"
                             tone="surface"
                             class="tool-btn p-button-icon-only crybaby-editor-btn"
                             icon="pi pi-face-smile"
@@ -248,10 +250,6 @@ const handleEditorActionClick = (action: CrybabyEditorAction) => {
     max-width: 100%;
 }
 
-.control-trigger--hint {
-    cursor: help;
-}
-
 .send-panel {
     flex: 1;
     min-height: 0;
@@ -326,18 +324,6 @@ const handleEditorActionClick = (action: CrybabyEditorAction) => {
     opacity: var(--hazelspam-icon-btn-disabled-opacity, 0.45);
 }
 
-.crybaby-editor-btn.hazelspam-app-button[aria-pressed='true'] {
-    background: var(--hazelspam-color-accent);
-    border-color: var(--hazelspam-color-accent);
-    color: var(--hazelspam-color-accent-contrast, #ffffff);
-}
-
-.crybaby-editor-btn.hazelspam-app-button[aria-pressed='true']:hover {
-    background: var(--hazelspam-color-accent-hover, var(--hazelspam-color-accent));
-    border-color: var(--hazelspam-color-accent-hover, var(--hazelspam-color-accent));
-    color: var(--hazelspam-color-accent-contrast, #ffffff);
-}
-
 .crybaby-editor-btn__icon {
     display: inline-flex;
     align-items: center;
@@ -348,8 +334,8 @@ const handleEditorActionClick = (action: CrybabyEditorAction) => {
 }
 
 .crybaby-editor-btn__icon :deep(.hazelspam-host-toolbar-icon) {
-    width: 13px;
-    height: 13px;
+    width: 1em;
+    height: 1em;
     display: block;
     color: currentColor;
 }
@@ -391,9 +377,6 @@ const handleEditorActionClick = (action: CrybabyEditorAction) => {
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
-    background: var(--hazelspam-color-field-bg, var(--p-form-field-background));
-    border-color: var(--hazelspam-color-field-border, var(--p-form-field-border-color));
-    color: var(--hazelspam-color-field-text, var(--p-form-field-color));
 }
 
 .composer-textarea {

@@ -59,13 +59,16 @@ export const mountHazelSpamApp = () => {
     app.directive('tooltip', Tooltip)
     setPrimeToastService(app.config.globalProperties.$toast ?? null)
 
-    const moduleStore = useModuleStore(pinia)
-    moduleStore.loadModules()
-
     const div = dce('div')
     div.id = APP_ROOT_ID
     // Keep the app host out of normal document flow so it does not affect the live room layout.
     div.style.cssText = APP_ROOT_HOST_STYLE
     document.body.appendChild(div)
     app.mount(div)
+
+    const moduleStore = useModuleStore(pinia)
+    app.onUnmount(() => {
+        void moduleStore.disposeModules()
+    })
+    void moduleStore.loadModules()
 }
