@@ -12,6 +12,12 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
+## [1.4.1] - 2026-12-07
+
+### Fixed
+
+- 自动检查与手动检测更新时，主源和镜像的发行清单请求均禁用 Tampermonkey 缓存并携带时间戳，减少因读取旧清单而误报「当前已是最新版本」的情况。
+
 ## [1.4.0] - 2026-12-07
 
 ### Added

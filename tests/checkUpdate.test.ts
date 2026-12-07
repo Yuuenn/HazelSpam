@@ -27,8 +27,11 @@ describe('checkUpdate', () => {
     })
 
     it('在 Pages manifest 版本更高时返回可更新结果', async () => {
-        gmXmlhttpRequest.mockImplementation(({ url, onload }) => {
-            expect(url).toBe(LATEST_RELEASE_MANIFEST_URL)
+        gmXmlhttpRequest.mockImplementation(({ url, nocache, onload }) => {
+            const manifestUrl = new URL(url)
+            expect(manifestUrl.origin + manifestUrl.pathname).toBe(LATEST_RELEASE_MANIFEST_URL)
+            expect(manifestUrl.searchParams.get('_t')).toMatch(/^\d+$/)
+            expect(nocache).toBe(true)
             onload?.({
                 status: 200,
                 responseText: JSON.stringify({
@@ -136,8 +139,13 @@ describe('checkUpdate', () => {
                                 : '<html>error</html>'
                     })
                 })
-                .mockImplementationOnce(({ url, onload }) => {
-                    expect(url).toBe(MIRROR_RELEASE_MANIFEST_URL)
+                .mockImplementationOnce(({ url, nocache, onload }) => {
+                    const manifestUrl = new URL(url)
+                    expect(manifestUrl.origin + manifestUrl.pathname).toBe(
+                        MIRROR_RELEASE_MANIFEST_URL
+                    )
+                    expect(manifestUrl.searchParams.get('_t')).toMatch(/^\d+$/)
+                    expect(nocache).toBe(true)
                     onload({
                         status: 200,
                         responseText: JSON.stringify({
