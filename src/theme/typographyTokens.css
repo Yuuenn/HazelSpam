@@ -9,7 +9,8 @@
 .hazelspam-modal,
 .hazelspam-dialog,
 .hazelspam-root,
-.hazelspam-toast {
+.hazelspam-toast,
+.hazelspam-select-overlay {
     --hazelspam-font-family:
         'Segoe UI', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
         'Microsoft YaHei', sans-serif;

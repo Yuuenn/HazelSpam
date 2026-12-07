@@ -1,4 +1,4 @@
-import { watch } from 'vue'
+import { watch, type WatchStopHandle } from 'vue'
 import { createSvgIconElement, createSvgIconWrapper, dq } from '@/utils/dom'
 import { BILIAPI } from '@/utils/bili'
 import { useDiscreteAPI } from '@/utils/ui'
@@ -16,7 +16,16 @@ import {
     TOOLBAR_REPEAT_SVG
 } from '@/constants/danmakuActionIcons'
 import BaseModule from '@/modules/BaseModule'
-import { DEFAULT_DANMAKU_LENGTH_LIMIT, getDanmakuLength } from '@/utils/danmakuLength'
+import {
+    canDraftBeSent,
+    cloneComposerDraft,
+    isSameComposerDraft,
+    mergeDraftForAppend,
+    normalizeMentionUname,
+    type ComposerDraft
+} from '@/utils/danmaku/composerDraft'
+import { buildCrybabyDraftCycle } from '@/utils/danmaku/crybabyCycle'
+import { HostComposerAdapter, type HostComposerContext } from '@/utils/dom/hostComposer'
 
 const INLINE_COPY_SVG = `
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
@@ -51,16 +60,6 @@ interface EmotionDanmakuPayload {
     sendAsText: boolean
 }
 
-interface NativeChatControlPanelVm {
-    atUserName: string
-    tempAtUserName: string
-    atUid: unknown
-    atReplyDmId: string
-    atIsMystery: boolean
-    chatInput: string
-    clearAtInfo?: () => void
-}
-
 interface NativeChatComposerState {
     text: string
     atUserName: string
@@ -68,22 +67,6 @@ interface NativeChatComposerState {
     atUid: unknown
     atReplyDmId: string
     atIsMystery: boolean
-}
-
-interface ComposerDraft {
-    bodyText: string
-    replyMid: number
-    replyAttr: number
-    replyUname: string
-    replayDmid: string
-}
-
-interface NativeComposerContext {
-    panel: NativeChatControlPanelVm
-    isNativePanel: boolean
-    textarea: HTMLTextAreaElement
-    sendControl: HTMLElement | null
-    container: HTMLElement
 }
 
 interface PendingSendIntent {
@@ -99,7 +82,6 @@ interface HostToolbarItemRef {
 class DanmakuActionsModule extends BaseModule {
     private readonly nativeComposerPlaceholder = '发弹幕'
     config = this.moduleStore.moduleConfig.settings.danmakuActions
-    private readonly crybabySuffixCandidates = ['.', ',', ';', ':', '-'] as const
     private readonly inlineActionButtonClass = 'hazelspam-inline-action-btn'
     private readonly inlineActionIconClass = 'hazelspam-inline-action-btn__icon'
     private readonly actionGroupClass = 'hazelspam-dm-action-group'
@@ -115,15 +97,13 @@ class DanmakuActionsModule extends BaseModule {
         '#control-panel-ctnr-box .chat-main-row > .icon-right-part',
         '.icon-left-part'
     ] as const
-    private readonly boundaryPunctuationRegex =
-        /[\s,.;:!?，。！？；：、~～\-—()（）[\]【】{}<>《》"“”'‘’`]/
-    private readonly composerLimitCounterRegex = /^\s*\d+\s*\/\s*(\d+)\s*$/
     private readonly sendLockDurationMs = 1000
     private readonly sendLockToastCooldownMs = 900
     private dmObserver: MutationObserver | null = null
     private waitForDmAreaTimer: number | null = null
     private waitForComposerAreaTimer: number | null = null
     private configWatchReady = false
+    private configWatchStops: WatchStopHandle[] = []
     private pendingBindNodes = new Set<HTMLElement>()
     private pendingBindFrameId: number | null = null
     private composerToolbarItems: HostToolbarItemRef[] = []
@@ -139,7 +119,10 @@ class DanmakuActionsModule extends BaseModule {
     private crybabyDraftCycle: ComposerDraft[] = []
     private composerToolbarRepeatBaseDraft: ComposerDraft | null = null
     private composerToolbarRepeatLastAppliedDraft: ComposerDraft | null = null
-    private fallbackComposerPanels = new WeakMap<HTMLTextAreaElement, NativeChatControlPanelVm>()
+    private readonly hostComposer = new HostComposerAdapter({
+        allowFallbackPanel: true,
+        clearStaleReplyWhenPrefixMissing: true
+    })
 
     private stopWaitingForDanmakuArea() {
         if (this.waitForDmAreaTimer === null) return
@@ -324,7 +307,7 @@ class DanmakuActionsModule extends BaseModule {
         if (this.configWatchReady) return
         this.configWatchReady = true
 
-        watch(
+        const stopEnableWatch = watch(
             () => this.config.enable,
             (enable) => {
                 if (enable) {
@@ -342,7 +325,7 @@ class DanmakuActionsModule extends BaseModule {
             { immediate: true }
         )
 
-        watch(
+        const stopCrybabyWatch = watch(
             () => this.config.crybabyEnabled,
             (enabled) => {
                 if (!enabled) {
@@ -352,6 +335,7 @@ class DanmakuActionsModule extends BaseModule {
             },
             { immediate: true }
         )
+        this.configWatchStops.push(stopEnableWatch, stopCrybabyWatch)
     }
 
     private getDanmakuMessageElement(node: HTMLElement) {
@@ -417,74 +401,11 @@ class DanmakuActionsModule extends BaseModule {
         return value === 'true' || value === '1'
     }
 
-    private parsePositiveIntegerFromUnknown(value: unknown): number {
-        if (typeof value === 'number' && Number.isFinite(value)) {
-            return value > 0 ? Math.floor(value) : 0
-        }
-        if (typeof value === 'string') {
-            return this.parsePositiveInteger(value)
-        }
-        return 0
-    }
-
-    private normalizeMentionUname(value: string): string {
-        return value.replace(/^@+/, '').trim()
-    }
-
-    private resolveCounterTextLimit(value: string | null | undefined): number {
-        if (!value) return 0
-        const matched = value.trim().match(this.composerLimitCounterRegex)
-        if (!matched) return 0
-        return this.parsePositiveInteger(matched[1])
-    }
-
-    private resolveComposerLengthLimitFromContainer(container: ParentNode | null): number {
-        if (!container || typeof container.querySelectorAll !== 'function') {
-            return 0
-        }
-
-        const directCounter = container.querySelector<HTMLElement>('.input-limit-hint')
-        const directCounterLimit = this.resolveCounterTextLimit(directCounter?.textContent)
-        if (directCounterLimit > 0) {
-            return directCounterLimit
-        }
-
-        const candidates = Array.from(container.querySelectorAll<HTMLElement>('span, div'))
-        for (const candidate of candidates) {
-            const candidateLimit = this.resolveCounterTextLimit(candidate.textContent)
-            if (candidateLimit > 0) {
-                return candidateLimit
-            }
-        }
-
-        return 0
-    }
-
     private resolveComposerLengthLimit(textarea: HTMLTextAreaElement): number {
-        const counterLimit = this.resolveComposerLengthLimitFromContainer(
-            typeof textarea.closest === 'function'
-                ? textarea.closest<HTMLElement>('.chat-input-ctnr')
-                : null
+        return this.hostComposer.resolveLengthLimit(
+            textarea,
+            useBiliStore().danmakuLengthLimit
         )
-        if (counterLimit > 0) {
-            return counterLimit
-        }
-
-        const textareaLimit = Number(textarea.maxLength)
-        if (Number.isFinite(textareaLimit) && textareaLimit > 0) {
-            return Math.floor(textareaLimit)
-        }
-
-        const storeLimit = useBiliStore().danmakuLengthLimit
-        if (typeof storeLimit === 'number' && Number.isFinite(storeLimit) && storeLimit > 0) {
-            return Math.floor(storeLimit)
-        }
-
-        return DEFAULT_DANMAKU_LENGTH_LIMIT
-    }
-
-    private isWithinComposerLengthLimit(textarea: HTMLTextAreaElement, value: string): boolean {
-        return getDanmakuLength(value) <= this.resolveComposerLengthLimit(textarea)
     }
 
     private toComposerDraft(payload: DanmakuActionPayload): ComposerDraft {
@@ -492,125 +413,8 @@ class DanmakuActionsModule extends BaseModule {
             bodyText: payload.sendContent,
             replyMid: payload.replyMid,
             replyAttr: payload.replyAttr,
-            replyUname: this.normalizeMentionUname(payload.replyUname),
+            replyUname: normalizeMentionUname(payload.replyUname),
             replayDmid: payload.replayDmid
-        }
-    }
-
-    private readComposerDraft(
-        panel: NativeChatControlPanelVm,
-        textarea: HTMLTextAreaElement
-    ): ComposerDraft {
-        const replyMid = this.parsePositiveIntegerFromUnknown(panel.atUid)
-        const replyUname = this.normalizeMentionUname(
-            panel.atUserName || panel.tempAtUserName || ''
-        )
-        const rawText = textarea.value.replace(/\u00a0/g, ' ')
-
-        if (replyMid <= 0 || replyUname.length === 0) {
-            return {
-                bodyText: rawText,
-                replyMid: 0,
-                replyAttr: 0,
-                replyUname: '',
-                replayDmid: ''
-            }
-        }
-
-        const mentionPrefix = `@${replyUname}`
-        if (!rawText.startsWith(mentionPrefix)) {
-            panel.clearAtInfo?.()
-            return {
-                bodyText: rawText,
-                replyMid: 0,
-                replyAttr: 0,
-                replyUname: '',
-                replayDmid: ''
-            }
-        }
-        const bodyText = rawText.slice(mentionPrefix.length)
-
-        return {
-            bodyText,
-            replyMid,
-            replyAttr: Number(panel.atIsMystery),
-            replyUname,
-            replayDmid: panel.atReplyDmId || ''
-        }
-    }
-
-    private renderComposerDraft(draft: ComposerDraft): string {
-        if (draft.replyMid <= 0 || draft.replyUname.length === 0) {
-            return draft.bodyText
-        }
-
-        const mentionPrefix = `@${draft.replyUname}`
-        if (draft.bodyText.length === 0) {
-            return mentionPrefix
-        }
-
-        if (draft.bodyText.startsWith(' ') || draft.bodyText.startsWith('\n')) {
-            return `${mentionPrefix}${draft.bodyText}`
-        }
-
-        return `${mentionPrefix} ${draft.bodyText}`
-    }
-
-    private canDraftBeSent(draft: ComposerDraft): boolean {
-        return draft.bodyText.trim().length > 0
-    }
-
-    private needsSpaceBetween(left: string, right: string): boolean {
-        if (left.length === 0 || right.length === 0) return false
-        const leftChar = left.charAt(left.length - 1)
-        const rightChar = right[0] ?? ''
-        if (leftChar.length === 0 || rightChar.length === 0) return false
-
-        if (this.boundaryPunctuationRegex.test(leftChar)) return false
-        if (this.boundaryPunctuationRegex.test(rightChar)) return false
-        return true
-    }
-
-    private smartJoinText(left: string, right: string): string {
-        if (left.length === 0) return right
-        if (right.length === 0) return left
-        return this.needsSpaceBetween(left, right) ? `${left} ${right}` : `${left}${right}`
-    }
-
-    private mergeDraftForAppend(
-        currentDraft: ComposerDraft,
-        incomingDraft: ComposerDraft
-    ): ComposerDraft {
-        if (incomingDraft.replyMid > 0 && incomingDraft.replyUname.length > 0) {
-            if (
-                currentDraft.replyMid > 0 &&
-                currentDraft.replyUname.length > 0 &&
-                currentDraft.replyMid === incomingDraft.replyMid
-            ) {
-                return {
-                    ...currentDraft,
-                    bodyText: this.smartJoinText(currentDraft.bodyText, incomingDraft.bodyText)
-                }
-            }
-
-            if (currentDraft.replyMid <= 0 && currentDraft.bodyText.trim().length === 0) {
-                return {
-                    ...incomingDraft
-                }
-            }
-
-            return {
-                ...currentDraft,
-                bodyText: this.smartJoinText(
-                    currentDraft.bodyText,
-                    this.renderComposerDraft(incomingDraft)
-                )
-            }
-        }
-
-        return {
-            ...currentDraft,
-            bodyText: this.smartJoinText(currentDraft.bodyText, incomingDraft.bodyText)
         }
     }
 
@@ -631,7 +435,7 @@ class DanmakuActionsModule extends BaseModule {
                 nodeDataset.replyMid
         )
         const replyMid = mentionReplyMid || datasetReplyMid
-        const replyUname = this.normalizeMentionUname(
+        const replyUname = normalizeMentionUname(
             mentionElement?.dataset.uname?.trim() ??
                 mentionElement?.textContent ??
                 msgDataset?.replyUname?.trim() ??
@@ -698,196 +502,38 @@ class DanmakuActionsModule extends BaseModule {
         }
     }
 
-    private isNativeChatControlPanelVm(value: unknown): value is NativeChatControlPanelVm {
-        if (!value || typeof value !== 'object') return false
-
-        const candidate = value as Record<string, unknown>
-        return (
-            typeof candidate.atUserName === 'string' &&
-            typeof candidate.tempAtUserName === 'string' &&
-            typeof candidate.atReplyDmId === 'string' &&
-            typeof candidate.atIsMystery === 'boolean' &&
-            typeof candidate.chatInput === 'string' &&
-            'atUid' in candidate
+    private applyComposerDraft(context: HostComposerContext, draft: ComposerDraft): boolean {
+        const result = this.hostComposer.writeDraft(
+            context,
+            draft,
+            useBiliStore().danmakuLengthLimit
         )
-    }
-
-    private getFallbackComposerPanel(textarea: HTMLTextAreaElement): NativeChatControlPanelVm {
-        const existing = this.fallbackComposerPanels.get(textarea)
-        if (existing) {
-            existing.chatInput = textarea.value
-            return existing
-        }
-
-        const panel: NativeChatControlPanelVm = {
-            atUserName: '',
-            tempAtUserName: '',
-            atUid: 0,
-            atReplyDmId: '',
-            atIsMystery: false,
-            chatInput: textarea.value,
-            clearAtInfo: () => {
-                panel.atUserName = ''
-                panel.tempAtUserName = ''
-                panel.atUid = 0
-                panel.atReplyDmId = ''
-                panel.atIsMystery = false
-            }
-        }
-        this.fallbackComposerPanels.set(textarea, panel)
-        return panel
-    }
-
-    private getNativeComposerContext(): NativeComposerContext | null {
-        if (typeof document === 'undefined') return null
-        const panelElement = document.querySelector<HTMLElement>('.chat-control-panel') as
-            | (HTMLElement & { __vue__?: unknown })
-            | null
-        const closestContainer =
-            panelElement && typeof panelElement.closest === 'function'
-                ? panelElement.closest<HTMLElement>('.chat-input-ctnr')
-                : null
-        const scopedContainer =
-            closestContainer ?? document.querySelector<HTMLElement>('.chat-input-ctnr')
-        const textarea =
-            scopedContainer?.querySelector<HTMLTextAreaElement>('textarea.chat-input') ??
-            document.querySelector<HTMLTextAreaElement>('.chat-input-ctnr textarea.chat-input')
-        const container =
-            scopedContainer ??
-            (typeof textarea?.closest === 'function'
-                ? textarea.closest<HTMLElement>('.chat-input-ctnr')
-                : null) ??
-            panelElement ??
-            document.body
-
-        if (!textarea) return null
-        const nativePanel = this.isNativeChatControlPanelVm(panelElement?.__vue__)
-            ? panelElement.__vue__
-            : null
-        return {
-            panel: nativePanel ?? this.getFallbackComposerPanel(textarea),
-            isNativePanel: nativePanel !== null,
-            textarea,
-            sendControl: this.findNativeSendControl(container),
-            container
-        }
-    }
-
-    private findNativeSendControl(scope: ParentNode): HTMLElement | null {
-        const queryRoot =
-            typeof (scope as { querySelectorAll?: unknown }).querySelectorAll === 'function'
-                ? scope
-                : document
-        const wrapper = queryRoot.querySelector<HTMLElement>('.send-btn-wrapper')
-        if (wrapper) {
-            return wrapper
-        }
-
-        const candidates = Array.from(queryRoot.querySelectorAll<HTMLButtonElement>('button'))
-        const textMatched = candidates.find((button) => button.textContent?.trim() === '发送')
-        if (textMatched) {
-            return textMatched
-        }
-
-        const sendLike = candidates.find((button) => {
-            const className = button.className || ''
-            const report = button.getAttribute('data-report') || ''
-            return /send/i.test(className) || /send/i.test(report)
-        })
-        if (sendLike) {
-            return sendLike
-        }
-
-        const fallbackWrapper = document.querySelector<HTMLElement>(
-            '.control-panel-ctnr .send-btn-wrapper'
-        )
-        if (fallbackWrapper) {
-            return fallbackWrapper
-        }
-
-        return (
-            Array.from(document.querySelectorAll<HTMLElement>('.control-panel-ctnr button')).find(
-                (button) => button.textContent?.trim() === '发送'
-            ) ?? null
-        )
-    }
-
-    private isNativeSendControlDisabled(control: HTMLElement) {
-        const nativeDisabled =
-            'disabled' in control && Boolean((control as HTMLButtonElement).disabled)
-        return (
-            nativeDisabled ||
-            control.getAttribute?.('aria-disabled') === 'true' ||
-            control.classList?.contains('disabled') === true
-        )
-    }
-
-    private setNativeChatInputValue(textarea: HTMLTextAreaElement, value: string) {
-        const valueSetter = Object.getOwnPropertyDescriptor(
-            window.HTMLTextAreaElement.prototype,
-            'value'
-        )?.set
-        if (valueSetter) {
-            valueSetter.call(textarea, value)
-        } else {
-            textarea.value = value
-        }
-        textarea.dispatchEvent(new Event('input', { bubbles: true }))
-        textarea.dispatchEvent(new Event('change', { bubbles: true }))
-    }
-
-    private applyComposerDraft(context: NativeComposerContext, draft: ComposerDraft): boolean {
-        const nextText = this.renderComposerDraft(draft)
-        if (!this.isWithinComposerLengthLimit(context.textarea, nextText)) {
-            const limit = this.resolveComposerLengthLimit(context.textarea)
+        if (!result.success) {
             const { notification } = useDiscreteAPI(['notification'])
             notification.error({
                 title: '复制失败',
-                content: `复制后超出字符数上限 (${limit})`,
+                content: `复制后超出字符数上限 (${result.limit})`,
                 closable: false,
                 duration: 3000
             })
             return false
         }
-
-        context.panel.clearAtInfo?.()
-        if (draft.replyMid > 0 && draft.replyUname.length > 0) {
-            const mentionPrefix = `@${draft.replyUname}`
-            context.panel.atUserName = mentionPrefix
-            context.panel.tempAtUserName = mentionPrefix
-            context.panel.atUid = draft.replyMid
-            context.panel.atReplyDmId = draft.replayDmid
-            context.panel.atIsMystery = draft.replyAttr > 0
-        } else {
-            context.panel.atUserName = ''
-            context.panel.tempAtUserName = ''
-            context.panel.atUid = 0
-            context.panel.atReplyDmId = ''
-            context.panel.atIsMystery = false
-        }
-        this.setNativeChatInputValue(context.textarea, nextText)
         return true
     }
 
-    private focusComposerAtTextEnd(textarea: HTMLTextAreaElement) {
-        textarea.focus({ preventScroll: true })
-        const textEnd = textarea.value.length
-        textarea.setSelectionRange(textEnd, textEnd)
-    }
-
     private appendDraftToComposer(incomingDraft: ComposerDraft): boolean {
-        const context = this.getNativeComposerContext()
+        const context = this.hostComposer.getContext()
         if (!context) {
             const { message } = useDiscreteAPI(['message'])
             message.error('未找到直播间输入框')
             return false
         }
 
-        const currentDraft = this.readComposerDraft(context.panel, context.textarea)
-        const mergedDraft = this.mergeDraftForAppend(currentDraft, incomingDraft)
+        const currentDraft = this.hostComposer.readDraft(context.panel, context.textarea)
+        const mergedDraft = mergeDraftForAppend(currentDraft, incomingDraft)
         if (!this.applyComposerDraft(context, mergedDraft)) return false
 
-        this.focusComposerAtTextEnd(context.textarea)
+        this.hostComposer.focusAtTextEnd(context.textarea)
         return true
     }
 
@@ -895,230 +541,15 @@ class DanmakuActionsModule extends BaseModule {
         const shouldResetBase =
             !this.composerToolbarRepeatBaseDraft ||
             !this.composerToolbarRepeatLastAppliedDraft ||
-            !this.isSameComposerDraft(currentDraft, this.composerToolbarRepeatLastAppliedDraft)
+            !isSameComposerDraft(currentDraft, this.composerToolbarRepeatLastAppliedDraft)
 
         if (shouldResetBase) {
-            this.composerToolbarRepeatBaseDraft = this.cloneComposerDraft(currentDraft)
+            this.composerToolbarRepeatBaseDraft = cloneComposerDraft(currentDraft)
             this.composerToolbarRepeatLastAppliedDraft = null
         }
 
         const repeatBaseDraft = this.composerToolbarRepeatBaseDraft ?? currentDraft
-        return this.cloneComposerDraft(repeatBaseDraft)
-    }
-
-    private normalizeForDiff(text: string): string {
-        return text.trim()
-    }
-
-    private isWordLikeChar(char: string): boolean {
-        if (char.length === 0) return false
-        return /[0-9A-Za-z\u4E00-\u9FFF]/.test(char)
-    }
-
-    private isSafePunctuationMutationIndex(text: string, index: number): boolean {
-        const leftChar = index > 0 ? text.charAt(index - 1) : ''
-        const rightChar = index < text.length - 1 ? text.charAt(index + 1) : ''
-
-        if (this.isWordLikeChar(leftChar) || this.isWordLikeChar(rightChar)) {
-            return true
-        }
-
-        if (leftChar === ' ' || leftChar === '　' || rightChar === ' ' || rightChar === '　') {
-            return true
-        }
-
-        return false
-    }
-
-    private replaceFirstOutsideSquareBracket(
-        text: string,
-        matcher: (char: string, index: number, source: string) => boolean,
-        replacement: string
-    ): string | null {
-        let bracketDepth = 0
-        for (let index = 0; index < text.length; index += 1) {
-            const char = text.charAt(index)
-            if (char === '[') {
-                bracketDepth += 1
-                continue
-            }
-            if (char === ']') {
-                if (bracketDepth > 0) {
-                    bracketDepth -= 1
-                }
-                continue
-            }
-            if (bracketDepth > 0) {
-                continue
-            }
-
-            if (!matcher(char, index, text)) {
-                continue
-            }
-
-            return `${text.slice(0, index)}${replacement}${text.slice(index + 1)}`
-        }
-
-        return null
-    }
-
-    private replaceFirstOutsideSquareBracketWithReplacer(
-        text: string,
-        matcher: (char: string, index: number, source: string) => boolean,
-        replacement: (char: string, index: number, source: string) => string
-    ): string | null {
-        let bracketDepth = 0
-        for (let index = 0; index < text.length; index += 1) {
-            const char = text.charAt(index)
-            if (char === '[') {
-                bracketDepth += 1
-                continue
-            }
-            if (char === ']') {
-                if (bracketDepth > 0) {
-                    bracketDepth -= 1
-                }
-                continue
-            }
-            if (bracketDepth > 0) {
-                continue
-            }
-
-            if (!matcher(char, index, text)) {
-                continue
-            }
-
-            return `${text.slice(0, index)}${replacement(char, index, text)}${text.slice(index + 1)}`
-        }
-
-        return null
-    }
-
-    private resolveCrybabyHalfwidthRotation(char: string): string | null {
-        switch (char) {
-            case ' ':
-                return ','
-            case '.':
-                return ','
-            case ',':
-                return ';'
-            case ';':
-                return ':'
-            case ':':
-                return '-'
-            case '-':
-                return '.'
-            default:
-                return null
-        }
-    }
-
-    private buildCrybabyReplacementCandidates(baseBody: string): string[] {
-        const candidates: string[] = []
-        const seenBodies = new Set([baseBody])
-        const pushCandidate = (next: string | null) => {
-            if (!next || seenBodies.has(next)) {
-                return
-            }
-            candidates.push(next)
-            seenBodies.add(next)
-        }
-
-        const normalizedHalfwidthCandidate =
-            this.replaceFirstOutsideSquareBracket(baseBody, (char) => char === '　', ' ') ??
-            this.replaceFirstOutsideSquareBracket(
-                baseBody,
-                (char, index, source) =>
-                    char === '，' && this.isSafePunctuationMutationIndex(source, index),
-                ','
-            ) ??
-            this.replaceFirstOutsideSquareBracket(
-                baseBody,
-                (char, index, source) =>
-                    char === '。' && this.isSafePunctuationMutationIndex(source, index),
-                '.'
-            )
-
-        pushCandidate(normalizedHalfwidthCandidate)
-
-        let currentBody = normalizedHalfwidthCandidate ?? baseBody
-        for (let step = 0; step < this.crybabySuffixCandidates.length; step += 1) {
-            const nextBody = this.replaceFirstOutsideSquareBracketWithReplacer(
-                currentBody,
-                (char, index, source) =>
-                    this.resolveCrybabyHalfwidthRotation(char) !== null &&
-                    this.isSafePunctuationMutationIndex(source, index),
-                (char) => this.resolveCrybabyHalfwidthRotation(char) ?? char
-            )
-
-            if (!nextBody || seenBodies.has(nextBody)) {
-                break
-            }
-
-            pushCandidate(nextBody)
-            currentBody = nextBody
-        }
-
-        return candidates
-    }
-
-    private isSameComposerDraft(left: ComposerDraft, right: ComposerDraft): boolean {
-        return (
-            left.bodyText === right.bodyText &&
-            left.replyMid === right.replyMid &&
-            left.replyAttr === right.replyAttr &&
-            left.replyUname === right.replyUname &&
-            left.replayDmid === right.replayDmid
-        )
-    }
-
-    private cloneComposerDraft(draft: ComposerDraft): ComposerDraft {
-        return {
-            ...draft
-        }
-    }
-
-    private buildCrybabyDraftCycle(
-        baseDraft: ComposerDraft,
-        textarea: HTMLTextAreaElement
-    ): ComposerDraft[] {
-        const baseBody = baseDraft.bodyText
-        const baseNormalized = this.normalizeForDiff(baseBody)
-        if (baseNormalized.length === 0) {
-            return []
-        }
-
-        const maxLength = this.resolveComposerLengthLimit(textarea)
-        const bodyCandidates = this.crybabySuffixCandidates
-            .map((suffix) => this.smartJoinText(baseBody, suffix))
-            .filter(
-                (bodyText, index, candidates) =>
-                    this.normalizeForDiff(bodyText) !== baseNormalized &&
-                    candidates.indexOf(bodyText) === index
-            )
-            .filter((bodyText) => {
-                const draft: ComposerDraft = {
-                    ...baseDraft,
-                    bodyText
-                }
-                return getDanmakuLength(this.renderComposerDraft(draft)) <= maxLength
-            })
-
-        const finalBodyCycle =
-            bodyCandidates.length > 0
-                ? bodyCandidates
-                : this.buildCrybabyReplacementCandidates(baseBody)
-
-        const cycleDrafts = [baseBody, ...finalBodyCycle].map((bodyText) => ({
-            ...baseDraft,
-            bodyText
-        }))
-
-        return cycleDrafts.filter(
-            (draft, index, drafts) =>
-                drafts.findIndex((candidate) => this.isSameComposerDraft(candidate, draft)) ===
-                index
-        )
+        return cloneComposerDraft(repeatBaseDraft)
     }
 
     private createCrybabyDraft(
@@ -1127,13 +558,16 @@ class DanmakuActionsModule extends BaseModule {
     ): ComposerDraft | null {
         const currentCycle = this.crybabyDraftCycle
         let cycleIndex = currentCycle.findIndex((draft) =>
-            this.isSameComposerDraft(draft, lastDraft)
+            isSameComposerDraft(draft, lastDraft)
         )
 
         if (cycleIndex < 0) {
-            this.crybabyDraftCycle = this.buildCrybabyDraftCycle(lastDraft, textarea)
+            this.crybabyDraftCycle = buildCrybabyDraftCycle(
+                lastDraft,
+                this.resolveComposerLengthLimit(textarea)
+            )
             cycleIndex = this.crybabyDraftCycle.findIndex((draft) =>
-                this.isSameComposerDraft(draft, lastDraft)
+                isSameComposerDraft(draft, lastDraft)
             )
         }
 
@@ -1143,7 +577,7 @@ class DanmakuActionsModule extends BaseModule {
         }
 
         const nextIndex = (cycleIndex + 1) % this.crybabyDraftCycle.length
-        return this.cloneComposerDraft(this.crybabyDraftCycle[nextIndex])
+        return cloneComposerDraft(this.crybabyDraftCycle[nextIndex])
     }
 
     private disableCrybabyWithNotice() {
@@ -1192,13 +626,13 @@ class DanmakuActionsModule extends BaseModule {
         })
     }
 
-    private captureUserSendIntent(context: NativeComposerContext, isTrusted: boolean) {
+    private captureUserSendIntent(context: HostComposerContext, isTrusted: boolean) {
         this.resetComposerToolbarRepeatState()
         if (!this.config.crybabyEnabled) return
         if (!isTrusted || this.internalSendGuard) return
 
-        const draft = this.readComposerDraft(context.panel, context.textarea)
-        if (!this.canDraftBeSent(draft)) {
+        const draft = this.hostComposer.readDraft(context.panel, context.textarea)
+        if (!canDraftBeSent(draft)) {
             return
         }
 
@@ -1231,7 +665,7 @@ class DanmakuActionsModule extends BaseModule {
         }
 
         this.pendingSendIntent = null
-        const context = this.getNativeComposerContext()
+        const context = this.hostComposer.getContext()
         if (!context) {
             return
         }
@@ -1303,7 +737,7 @@ class DanmakuActionsModule extends BaseModule {
 
     private readonly handleNativeSendClickCapture = (event: Event) => {
         if (!this.config.enable) return
-        const context = this.getNativeComposerContext()
+        const context = this.hostComposer.getContext()
         if (!context) return
 
         const target = event.target
@@ -1336,7 +770,7 @@ class DanmakuActionsModule extends BaseModule {
         }
         if (event.isComposing) return
 
-        const context = this.getNativeComposerContext()
+        const context = this.hostComposer.getContext()
         if (!context || event.target !== context.textarea) return
 
         if (this.isNativeSendLocked()) {
@@ -1361,7 +795,7 @@ class DanmakuActionsModule extends BaseModule {
     }
 
     private restoreNativeChatComposer(state: NativeChatComposerState) {
-        const context = this.getNativeComposerContext()
+        const context = this.hostComposer.getContext()
         if (!context) return
 
         context.panel.clearAtInfo?.()
@@ -1370,7 +804,7 @@ class DanmakuActionsModule extends BaseModule {
         context.panel.atUid = state.atUid
         context.panel.atReplyDmId = state.atReplyDmId
         context.panel.atIsMystery = state.atIsMystery
-        this.setNativeChatInputValue(context.textarea, state.text)
+        this.hostComposer.setInputValue(context.textarea, state.text)
     }
 
     private waitForNextFrame() {
@@ -1388,11 +822,11 @@ class DanmakuActionsModule extends BaseModule {
             return false
         }
 
-        const context = this.getNativeComposerContext()
+        const context = this.hostComposer.getContext()
         if (
             !context?.isNativePanel ||
             !context.sendControl ||
-            this.isNativeSendControlDisabled(context.sendControl)
+            this.hostComposer.isSendControlDisabled(context.sendControl)
         ) {
             return false
         }
@@ -1413,7 +847,10 @@ class DanmakuActionsModule extends BaseModule {
         context.panel.atUid = payload.replyMid
         context.panel.atReplyDmId = payload.replayDmid
         context.panel.atIsMystery = payload.replyAttr > 0
-        this.setNativeChatInputValue(context.textarea, this.buildNativeMentionMessage(payload))
+        this.hostComposer.setInputValue(
+            context.textarea,
+            this.buildNativeMentionMessage(payload)
+        )
         await this.waitForNextFrame()
 
         this.internalSendGuard = true
@@ -1427,7 +864,7 @@ class DanmakuActionsModule extends BaseModule {
 
         if (this.shouldRestoreNativeChatComposer(previousState)) {
             window.setTimeout(() => {
-                const latestContext = this.getNativeComposerContext()
+                const latestContext = this.hostComposer.getContext()
                 if (!latestContext) return
                 if (latestContext.textarea.value.trim().length > 0) {
                     return
@@ -1678,9 +1115,10 @@ class DanmakuActionsModule extends BaseModule {
     }
 
     private updateComposerToolbarState() {
-        const context = this.getNativeComposerContext()
+        const context = this.hostComposer.getContext()
         const hasDraft = Boolean(
-            context && this.canDraftBeSent(this.readComposerDraft(context.panel, context.textarea))
+            context &&
+            canDraftBeSent(this.hostComposer.readDraft(context.panel, context.textarea))
         )
         const repeatButton = this.composerToolbarItems[1]?.button
         const clearButton = this.composerToolbarItems[2]?.button
@@ -1735,7 +1173,7 @@ class DanmakuActionsModule extends BaseModule {
     }
 
     private clearComposerInput() {
-        const context = this.getNativeComposerContext()
+        const context = this.hostComposer.getContext()
         if (!context) return
 
         this.resetComposerToolbarRepeatState()
@@ -1745,15 +1183,15 @@ class DanmakuActionsModule extends BaseModule {
         context.panel.atUid = 0
         context.panel.atReplyDmId = ''
         context.panel.atIsMystery = false
-        this.setNativeChatInputValue(context.textarea, '')
+        this.hostComposer.setInputValue(context.textarea, '')
     }
 
     private async repeatFromComposerToolbar() {
-        const context = this.getNativeComposerContext()
+        const context = this.hostComposer.getContext()
         if (!context) return
 
-        const currentDraft = this.readComposerDraft(context.panel, context.textarea)
-        if (!this.canDraftBeSent(currentDraft)) {
+        const currentDraft = this.hostComposer.readDraft(context.panel, context.textarea)
+        if (!canDraftBeSent(currentDraft)) {
             this.resetComposerToolbarRepeatState()
             const { notification } = useDiscreteAPI(['notification'])
             notification.error({
@@ -1766,12 +1204,12 @@ class DanmakuActionsModule extends BaseModule {
         }
 
         const repeatBaseDraft = this.resolveComposerToolbarRepeatBaseDraft(currentDraft)
-        const mergedDraft = this.mergeDraftForAppend(currentDraft, repeatBaseDraft)
+        const mergedDraft = mergeDraftForAppend(currentDraft, repeatBaseDraft)
         if (!this.applyComposerDraft(context, mergedDraft)) {
             return
         }
 
-        this.composerToolbarRepeatLastAppliedDraft = this.cloneComposerDraft(mergedDraft)
+        this.composerToolbarRepeatLastAppliedDraft = cloneComposerDraft(mergedDraft)
     }
 
     private async copyPayloadToClipboardAndComposer(payload: DanmakuActionPayload) {
@@ -1968,6 +1406,19 @@ class DanmakuActionsModule extends BaseModule {
     public async run() {
         this.watchConfigState()
         this.ensureDanmakuObserver()
+    }
+
+    public dispose(): void {
+        this.configWatchStops.splice(0).forEach((stop) => stop())
+        this.configWatchReady = false
+        this.dmObserver?.disconnect()
+        this.dmObserver = null
+        this.stopWaitingForDanmakuArea()
+        this.stopWaitingForComposerArea()
+        this.clearPendingSendIntent()
+        this.unbindNativeComposerListeners()
+        this.clearComposerToolbar()
+        this.clearDirectActionButtons()
     }
 }
 

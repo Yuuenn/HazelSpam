@@ -289,6 +289,11 @@ class TextSpamModule extends BaseModule {
 
         this.moduleStore.emitter.on('textSpam', () => this.startTextSpam())
     }
+
+    public dispose(): void {
+        this.moduleStore.emitter.off('textSpam')
+        this.cleanUp()
+    }
 }
 
 export default TextSpamModule

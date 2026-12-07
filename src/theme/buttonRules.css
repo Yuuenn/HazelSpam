@@ -45,42 +45,42 @@
     [data-hazelspam-button-tone='dangerSurface']:not(.p-button-text) {
     background: transparent;
     border-color: var(--hazelspam-color-danger);
-    color: var(--hazelspam-color-danger);
+    color: var(--hazelspam-color-danger-foreground, var(--hazelspam-color-danger));
 }
 
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
     [data-hazelspam-button-tone='dangerSurface']:not(.p-button-text):hover {
     background: color-mix(in srgb, var(--hazelspam-color-danger) 10%, transparent);
     border-color: var(--hazelspam-color-danger-hover);
-    color: var(--hazelspam-color-danger-hover);
+    color: var(--hazelspam-color-danger-foreground, var(--hazelspam-color-danger-hover));
 }
 
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
     [data-hazelspam-button-tone='dangerSurface']:not(.p-button-text):active {
     background: color-mix(in srgb, var(--hazelspam-color-danger) 16%, transparent);
     border-color: var(--hazelspam-color-danger-active);
-    color: var(--hazelspam-color-danger-active);
+    color: var(--hazelspam-color-danger-foreground, var(--hazelspam-color-danger-active));
 }
 
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
     [data-hazelspam-button-tone='successSurface']:not(.p-button-text) {
     background: transparent;
     border-color: var(--hazelspam-color-success);
-    color: var(--hazelspam-color-success);
+    color: var(--hazelspam-color-success-foreground, var(--hazelspam-color-success));
 }
 
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
     [data-hazelspam-button-tone='successSurface']:not(.p-button-text):hover {
     background: color-mix(in srgb, var(--hazelspam-color-success) 10%, transparent);
     border-color: var(--hazelspam-color-success-hover);
-    color: var(--hazelspam-color-success-hover);
+    color: var(--hazelspam-color-success-foreground, var(--hazelspam-color-success-hover));
 }
 
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
     [data-hazelspam-button-tone='successSurface']:not(.p-button-text):active {
     background: color-mix(in srgb, var(--hazelspam-color-success) 16%, transparent);
     border-color: var(--hazelspam-color-success-active);
-    color: var(--hazelspam-color-success-active);
+    color: var(--hazelspam-color-success-foreground, var(--hazelspam-color-success-active));
 }
 
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
@@ -168,7 +168,7 @@
     [data-hazelspam-button-tone='successSurface'].p-button-text {
     background: transparent;
     border-color: transparent;
-    color: var(--hazelspam-color-success);
+    color: var(--hazelspam-color-success-foreground, var(--hazelspam-color-success));
 }
 
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
@@ -181,7 +181,7 @@
     [data-hazelspam-button-tone='successSurface'].p-button-text:active {
     background: color-mix(in srgb, var(--hazelspam-color-success) 10%, transparent);
     border-color: transparent;
-    color: var(--hazelspam-color-success-hover);
+    color: var(--hazelspam-color-success-foreground, var(--hazelspam-color-success-hover));
 }
 
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
@@ -190,7 +190,7 @@
     [data-hazelspam-button-tone='dangerSurface'].p-button-text {
     background: transparent;
     border-color: transparent;
-    color: var(--hazelspam-color-danger);
+    color: var(--hazelspam-color-danger-foreground, var(--hazelspam-color-danger));
 }
 
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
@@ -203,7 +203,7 @@
     [data-hazelspam-button-tone='dangerSurface'].p-button-text:active {
     background: color-mix(in srgb, var(--hazelspam-color-danger) 10%, transparent);
     border-color: transparent;
-    color: var(--hazelspam-color-danger-hover);
+    color: var(--hazelspam-color-danger-foreground, var(--hazelspam-color-danger-hover));
 }
 
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
@@ -276,23 +276,6 @@
 
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
     .text-tools
-    .tool-btn.hazelspam-app-button {
-    width: var(--hazelspam-size-tool-button, 24px) !important;
-    height: var(--hazelspam-size-tool-button, 24px) !important;
-    flex: 0 0 var(--hazelspam-size-tool-button, 24px);
-    padding: 0 !important;
-    border-radius: var(--hazelspam-tool-radius) !important;
-}
-
-:is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
-    .text-tools
-    .tool-btn
-    .p-button-icon {
-    font-size: 12px;
-}
-
-:is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
-    .text-tools
     .tool-btn--danger.hazelspam-app-button {
     margin-inline-start: auto;
     margin-left: auto;
@@ -319,7 +302,6 @@
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
     [data-hazelspam-button-style='row']
     .p-button-label {
-    font-size: var(--hazelspam-type-size-body-sm);
     font-weight: var(--hazelspam-type-weight-regular);
     text-align: left;
     overflow: hidden;
@@ -341,7 +323,6 @@
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
     [data-hazelspam-button-style='action']
     .p-button-label {
-    font-size: var(--hazelspam-type-size-body-sm);
     font-weight: var(--hazelspam-type-weight-regular);
     text-align: center;
     min-width: 0;
@@ -365,7 +346,6 @@
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
     [data-hazelspam-button-style='inline']
     .p-button-label {
-    font-size: var(--hazelspam-type-size-body-sm);
     font-weight: var(--hazelspam-type-weight-regular);
     text-align: center;
     white-space: nowrap;
@@ -403,12 +383,6 @@
 }
 
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
-    [data-hazelspam-button-style='square']
-    .p-button-icon {
-    font-size: 12px;
-}
-
-:is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
     [data-hazelspam-button-style='sort'] {
     width: 100%;
     height: var(--hazelspam-size-button-compact-height, 30px);
@@ -427,7 +401,6 @@
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
     [data-hazelspam-button-style='sort']
     .p-button-label {
-    font-size: var(--hazelspam-type-size-body-sm);
     font-weight: var(--hazelspam-type-weight-medium);
 }
 
@@ -455,8 +428,7 @@
 
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
     [data-hazelspam-button-style='icon']
-    :is(.p-button-icon, .p-toast-close-icon) {
-    font-size: var(--hazelspam-icon-btn-icon-size, 12px);
+    .p-button-icon {
     line-height: 1;
 }
 
@@ -598,15 +570,40 @@
 :is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
     .emotion-pack-actions
     .emotion-clear-all-btn.hazelspam-app-button {
+    --hazelspam-control-font-size: var(--hazelspam-type-size-body-sm);
     width: 100%;
     height: var(--hazelspam-size-button-compact-height, 30px);
     padding: 0 var(--hazelspam-space-md) !important;
     border-radius: var(--hazelspam-radius-pill) !important;
 }
+:is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root, .hazelspam-toast)
+    :is(
+        [data-hazelspam-button-style='action'],
+        [data-hazelspam-button-style='inline'],
+        [data-hazelspam-button-style='row'],
+        [data-hazelspam-button-style='sort'],
+        .hazelspam-app-button.p-button-sm
+    ) {
+    --hazelspam-control-font-size: var(--hazelspam-type-size-body-sm);
+}
 
-:is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root)
-    .emotion-pack-actions
-    .emotion-clear-all-btn
-    .p-button-label {
-    font-size: var(--hazelspam-type-size-body-sm);
+:is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root, .hazelspam-toast)
+    :is([data-hazelspam-button-style='icon'], [data-hazelspam-button-style='square']) {
+    --hazelspam-control-font-size: var(
+        --hazelspam-icon-btn-icon-size,
+        var(--hazelspam-type-size-caption)
+    );
+}
+
+:is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root, .hazelspam-toast)
+    .hazelspam-app-button
+    .p-button-icon {
+    font-size: inherit;
+}
+
+:is(#hazelspam, .hazelspam-modal, .hazelspam-dialog, .hazelspam-root, .hazelspam-toast)
+    .hazelspam-app-button
+    .p-button-icon.p-icon {
+    width: 1em;
+    height: 1em;
 }

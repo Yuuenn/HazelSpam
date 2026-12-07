@@ -1,7 +1,3 @@
-import { bootstrapBiliThemeDocumentHints } from './composables/hostThemeSurfaceBootstrap'
-
-bootstrapBiliThemeDocumentHints()
-
 const mountAppModulePromise = import('./mountApp')
 
 const startMountHazelSpamApp = () => {

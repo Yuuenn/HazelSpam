@@ -207,6 +207,11 @@ class EmotionSpamModule extends BaseModule {
         this.cleanUp()
         this.moduleStore.emitter.on('emotionSpam', () => this.startEmotionSpam())
     }
+
+    public dispose(): void {
+        this.moduleStore.emitter.off('emotionSpam')
+        this.cleanUp()
+    }
 }
 
 export default EmotionSpamModule

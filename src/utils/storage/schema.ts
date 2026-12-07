@@ -9,6 +9,7 @@ import type {
     UiConfig
 } from '@/types'
 import { normalizeSubmittedText, pickRandomTextFallback } from '@/utils/textFallback'
+import { BUILTIN_SKINS, DEFAULT_SKIN, type BuiltinSkinId } from '@/theme/builtinSkins'
 
 export type TextTabsSnapshot = {
     activeTabId: number
@@ -31,8 +32,8 @@ export const storageDefaultValues: StorageDefaultValues = {
         isShowPanel: false,
         isCollapsed: true,
         theme: 'light',
+        skinId: DEFAULT_SKIN.id,
         followBiliTheme: true,
-        syncHostThemeWithBrowser: true,
         hideDanmakuHistoryScrollbar: true
     },
     modules: {
@@ -167,6 +168,11 @@ const normalizeMenuIndex = (value: unknown, fallback: MenuIndex): MenuIndex =>
 const normalizeTheme = (value: unknown, fallback: UiConfig['theme']): UiConfig['theme'] =>
     UI_THEMES.includes(value as UiConfig['theme']) ? (value as UiConfig['theme']) : fallback
 
+const normalizeSkinId = (value: unknown): BuiltinSkinId =>
+    typeof value === 'string' && Object.prototype.hasOwnProperty.call(BUILTIN_SKINS, value)
+        ? (value as BuiltinSkinId)
+        : DEFAULT_SKIN.id
+
 const normalizeTextSourceMode = (
     value: unknown,
     fallback: TextSpamConfig['sourceMode']
@@ -284,13 +290,10 @@ export const sanitizeUiConfig = (raw: unknown): UiConfig => {
             storageDefaultValues.ui.isCollapsed
         ),
         theme: normalizeTheme(mergedUiConfig.theme, storageDefaultValues.ui.theme),
+        skinId: normalizeSkinId(mergedUiConfig.skinId),
         followBiliTheme: normalizeBoolean(
             mergedUiConfig.followBiliTheme,
             storageDefaultValues.ui.followBiliTheme
-        ),
-        syncHostThemeWithBrowser: normalizeBoolean(
-            mergedUiConfig.syncHostThemeWithBrowser,
-            storageDefaultValues.ui.syncHostThemeWithBrowser
         ),
         hideDanmakuHistoryScrollbar: normalizeBoolean(
             mergedUiConfig.hideDanmakuHistoryScrollbar,

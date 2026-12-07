@@ -1,3 +1,5 @@
+import type { BuiltinSkinId } from '@/theme/builtinSkins'
+
 type SpamTaskKey = 'textSpam' | 'emotionSpam'
 
 type TextSplitMode = 'byLine' | 'continuous'
@@ -66,8 +68,8 @@ interface UiConfig {
     isShowPanel: boolean
     isCollapsed: boolean
     theme: 'dark' | 'light'
+    skinId: BuiltinSkinId
     followBiliTheme: boolean
-    syncHostThemeWithBrowser: boolean
     hideDanmakuHistoryScrollbar: boolean
 }
 

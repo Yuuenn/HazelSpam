@@ -1,10 +1,7 @@
 import { definePreset } from '@primeuix/themes'
 import Aura from '@primeuix/themes/aura'
-import {
-    PRIME_HAZEL_COLOR_SCHEME,
-    PRIME_HAZEL_FOCUS_RING,
-    PRIME_HAZEL_PRIMARY_SCALE
-} from './colorTokens'
+import { DEFAULT_SKIN } from './builtinSkins'
+import { PRIME_DEFAULT_COLOR_SCHEME, PRIME_FOCUS_RING } from './colorTokens'
 
 const APP_BUTTON_TOKENS = {
     root: {
@@ -77,13 +74,13 @@ const APP_BUTTON_TOKENS = {
         },
         danger: {
             borderColor: 'var(--hazelspam-color-danger)',
-            color: 'var(--hazelspam-color-danger)',
+            color: 'var(--hazelspam-color-danger-foreground, var(--hazelspam-color-danger))',
             hoverBackground: 'color-mix(in srgb, var(--hazelspam-color-danger) 12%, transparent)',
             activeBackground: 'color-mix(in srgb, var(--hazelspam-color-danger) 18%, transparent)'
         },
         success: {
             borderColor: 'var(--hazelspam-color-success)',
-            color: 'var(--hazelspam-color-success)',
+            color: 'var(--hazelspam-color-success-foreground, var(--hazelspam-color-success))',
             hoverBackground:
                 'color-mix(in srgb, var(--hazelspam-color-success) 12%, transparent)',
             activeBackground:
@@ -97,12 +94,12 @@ const APP_BUTTON_TOKENS = {
             activeBackground: 'color-mix(in srgb, var(--p-primary-color, #111111) 16%, transparent)'
         },
         danger: {
-            color: 'var(--hazelspam-color-danger)',
+            color: 'var(--hazelspam-color-danger-foreground, var(--hazelspam-color-danger))',
             hoverBackground: 'color-mix(in srgb, var(--hazelspam-color-danger) 12%, transparent)',
             activeBackground: 'color-mix(in srgb, var(--hazelspam-color-danger) 18%, transparent)'
         },
         success: {
-            color: 'var(--hazelspam-color-success)',
+            color: 'var(--hazelspam-color-success-foreground, var(--hazelspam-color-success))',
             hoverBackground:
                 'color-mix(in srgb, var(--hazelspam-color-success) 12%, transparent)',
             activeBackground:
@@ -113,9 +110,9 @@ const APP_BUTTON_TOKENS = {
 
 const MonochromePreset = definePreset(Aura, {
     semantic: {
-        primary: PRIME_HAZEL_PRIMARY_SCALE,
-        focusRing: PRIME_HAZEL_FOCUS_RING,
-        colorScheme: PRIME_HAZEL_COLOR_SCHEME
+        primary: DEFAULT_SKIN.primaryScale,
+        focusRing: PRIME_FOCUS_RING,
+        colorScheme: PRIME_DEFAULT_COLOR_SCHEME
     },
     components: {
         button: APP_BUTTON_TOKENS

@@ -6,6 +6,7 @@ const spamTaskKeys = ['textSpam', 'emotionSpam'] as const
 
 class SaveSpamStatusModule extends BaseModule {
     config = this.moduleStore.moduleConfig.settings.saveSpamStatus
+    private autoStartTimer: ReturnType<typeof setTimeout> | null = null
 
     private resolveLastTask(): SpamTaskKey | null {
         if (this.config.lastTask && spamTaskKeys.includes(this.config.lastTask)) {
@@ -25,7 +26,8 @@ class SaveSpamStatusModule extends BaseModule {
     public async run() {
         if (this.config.enable) {
             this.logger.log('将自动执行上次独轮车任务')
-            setTimeout(() => {
+            this.autoStartTimer = setTimeout(() => {
+                this.autoStartTimer = null
                 const moduleName = this.resolveLastTask()
                 if (!moduleName) return
 
@@ -47,6 +49,12 @@ class SaveSpamStatusModule extends BaseModule {
             this.moduleStore.moduleConfig.textSpam.enable = false
             this.moduleStore.moduleConfig.emotionSpam.enable = false
         }
+    }
+
+    public dispose(): void {
+        if (this.autoStartTimer === null) return
+        clearTimeout(this.autoStartTimer)
+        this.autoStartTimer = null
     }
 }
 

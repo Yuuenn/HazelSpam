@@ -1,9 +1,9 @@
-import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
 import { useBiliStore } from '@/stores/useBiliStore'
 import { useModuleStore } from '@/stores/useModuleStore'
-import { resolveHostTheme } from '@/composables/useHostThemeSync'
 import { createSvgIconWrapper } from '@/utils/dom'
 import Logger from '@/utils/logger'
+import type { UiConfig } from '@/types'
 import {
     APP_HOST_BUTTON_CLASS,
     APP_HOST_BUTTON_ICON_CLASS,
@@ -15,6 +15,7 @@ import {
 type AppButtonState = 'running' | 'ready' | 'error'
 
 type UseAppButtonInjectionOptions = {
+    hostTheme: Readonly<Ref<UiConfig['theme'] | null>>
     onOpenPanel: () => void
 }
 
@@ -40,7 +41,7 @@ const APP_BUTTON_ICON_SVG = `
 </svg>
 `
 
-export const useAppButtonInjection = ({ onOpenPanel }: UseAppButtonInjectionOptions) => {
+export const useAppButtonInjection = ({ hostTheme, onOpenPanel }: UseAppButtonInjectionOptions) => {
     const logger = new Logger('AppButtonInjection')
     const biliStore = useBiliStore()
     const moduleStore = useModuleStore()
@@ -48,7 +49,6 @@ export const useAppButtonInjection = ({ onOpenPanel }: UseAppButtonInjectionOpti
     let appButton: HTMLButtonElement | null = null
     let appButtonIcon: SVGElement | null = null
     let hostMutationObserver: MutationObserver | null = null
-    let themeMutationObserver: MutationObserver | null = null
     let isHostInitializing = false
     let appButtonState: AppButtonState = 'ready'
     let appButtonRotationDeg = 0
@@ -101,7 +101,7 @@ export const useAppButtonInjection = ({ onOpenPanel }: UseAppButtonInjectionOpti
             return APP_BUTTON_SKIN_COLOR
         }
 
-        return resolveHostTheme() === 'dark' ? APP_BUTTON_DARK_COLOR : APP_BUTTON_DEFAULT_COLOR
+        return hostTheme.value === 'dark' ? APP_BUTTON_DARK_COLOR : APP_BUTTON_DEFAULT_COLOR
     }
 
     const resolveAppButtonState = (): AppButtonState => {
@@ -343,26 +343,18 @@ export const useAppButtonInjection = ({ onOpenPanel }: UseAppButtonInjectionOpti
             tryInitializeHostButton()
         })
         hostMutationObserver.observe(document.body, { childList: true, subtree: true })
-
-        themeMutationObserver = new MutationObserver(() => {
-            scheduleAppButtonAppearanceSync()
-        })
-        themeMutationObserver.observe(document.documentElement, {
-            attributes: true,
-            attributeFilter: ['style']
-        })
     })
+
+    watch(hostTheme, scheduleAppButtonAppearanceSync)
 
     onBeforeUnmount(() => {
         hostMutationObserver?.disconnect()
-        themeMutationObserver?.disconnect()
         if (appearanceSyncFrameId !== null) {
             cancelAnimationFrame(appearanceSyncFrameId)
             appearanceSyncFrameId = null
         }
         stopMotionLoop()
         hostMutationObserver = null
-        themeMutationObserver = null
         appButton = null
         appButtonIcon = null
     })

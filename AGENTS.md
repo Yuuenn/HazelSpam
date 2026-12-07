@@ -166,18 +166,9 @@
 - 修改事件监听、定时器、轮询逻辑时，必须处理清理和重复注册
 - 修改 userscript 元信息时，务必谨慎对待 `match`、`connect`、`downloadURL`、`updateURL`、`homepageURL` 等字段
 - 修改 `vite.config.ts` 中 `vite-plugin-monkey` 配置时，不要破坏外部 CDN 映射和构建入口
-- 宿主主题同步优先复用宿主现有 API、侧边栏控制器和实验室开关，不要直接硬改宿主 `lab-style` token 或伪造开关视觉状态
-- 当前已验证的 B 站直播页主题优先级里，首屏 SSR 会直接返回 `html[lab-style]` 和 `#__css-map__` 指向的 `light.css` / `dark.css`；宿主页面初始主题应优先以这两个信号为准，不要只看 `theme_style` cookie
-- 当前已验证的直播页启动脚本会按 `document.documentElement.getAttribute('lab-style')` 调用 `bililiveThemeV2.initThemeWithCSR(...)`；因此刷新后的宿主主题会重新回到 `lab-style` 对应状态
-- 当前已验证的 `bililiveThemeV2.changeTheme()` 只会切换 `#__css-map__` 并写入 `theme_style` cookie，不会同步实验室 `dark` 状态；它只能代表“当前页临时切换结果”，不要把它当成刷新后仍成立的持久真值
-- 当前已验证的跨会话浏览器主题同步场景里，如果上一会话持久态仍是 `dark`，则新开页首屏即使浏览器已经是 `light`，宿主仍会先按 `lab-style=dark` 完成一次 `initThemeWithCSR('dark')`，随后还可能再补一次等值 `changeTheme('dark')`；实现浏览器主题同步时，必须把这类“宿主启动期重放当前主题”与“用户手动改主题”区分开
-- 当前已验证的 `blackboard` 顶层页不具备直播页那种“完整宿主题切换”能力；这类页面应优先走 `surface-patch/UI-only`。
-- 对 `/blanc/...?...liteVersion=true` 页面不要只按 URL 直接降级；应优先做“能力优先”判断：
-  - 若可拿到实验室 `dark` 开关 VM（`getStatus/toggleSwitch`），应优先走 `host-complete`。
-  - 若该能力不可用，再回退到 `surface-patch` 或 `ui-only`。
-- 需要让宿主主题在刷新后仍保持一致时，应优先通过实验室 `dark` 开关或对应 VM 进行切换，再用 `bililiveThemeV2`、`lab-style` 和首屏桥接结果做交叉校验；不要仅凭 `getTheme()` 或 cookie 判定宿主持久状态
-- B 站直播页宿主题的已验证状态模型、对照截图依据和几个“部分 dark / 完整 dark”差异点，统一记录在 `docs/bilibili-live-theme-model.md`；后续改主题同步逻辑前优先先看这份文档，避免重复在线排查
-- `Dark Reader` 对直播页的判定更接近“当前渲染结果是否已经足够暗”，不是“宿主是否进入完整 dark”；它可能把“`dark.css` 已挂载但 `lab-style` 仍为空”的部分 dark 误判成站点自带暗色，因此不要把 `Dark Reader` 的接管/跳过结果当成宿主真值
+- HazelSpam 面板只读取直播间的主题信号，并更新自身配色。B 站负责主题样式表、`lab-style` 和实验室选择。
+- 首屏 SSR 会返回 `#__css-map__` 指向的 `light.css` / `dark.css` 和 `html[lab-style]`。它们是面板判断当前主题的依据；`theme_style` Cookie、`bililiveThemeV2.getTheme()` 和 Dark Reader 的接管结果可能与页面渲染不一致。
+- 面板跟随行为和暂停的浏览器同步研究见 `docs/bilibili-live-theme-model.md`。
 - 任何新的宿主页面选择器、按钮插入点、主题同步规则，都要尽量复用现有工具和常量
 
 涉及宿主页面在线排查时：
@@ -228,6 +219,8 @@ Vue / 样式规则：
 - 滚动责任应单一且允许链式传递：避免多层 `overflow` 互相抢滚动；堆叠态下内层滚到边缘后，应允许滚轮继续传递给上层，而不是制造滚动陷阱
 - 按钮语义按两层拆分：`appStyle` 负责形状与布局语义，`tone` 负责颜色语义；业务层优先使用 `tone`，不要继续用 `severity + outlined` 手工拼出主次、危险、成功按钮
 - `src/theme/buttonRules.css` 优先基于 `data-hazelspam-button-style` 和 `data-hazelspam-button-tone` 写规则，不要把 `.p-button` 当成业务语义入口类
+- 面板动作通过 `AppButton` 显式选择 `tone`，PrimeVue 内置按钮通过 props 或 PT 接入相同语义。按钮字号由共享规则在控件根节点绑定，普通按钮用 `body`，紧凑动作和设置选项用 `body-sm`，紧凑图标按钮用 `caption`。`label`、插槽文字和图标继承控件字号，SVG 图标按 `1em` 尺寸绘制。
+- 新增或修改 PrimeVue 控件时，检查实际使用的组件级 `--p-*` 变量。颜色与交互状态在 `colorTokens.ts` 中从当前皮肤映射到 HazelSpam 面板和 Teleport 浮层，避免组件继承全局初始配色。用两套皮肤的浅色和深色模式核对悬停、聚焦、按下、选中及禁用态。
 - PrimeVue `v-tooltip` 在 HazelSpam 面板内必须复用 `APP_TOOLTIP_CLASS` / `APP_TOOLTIP_UP_CLASS` 这类自有浮层 class 和共享 tooltip 规则，不要在业务组件里直接改 `.p-tooltip`；tooltip 的宽度与折行优先通过共享 token 和浮层样式约束，避免在窄宽或滚动容器里退化成极窄单列气泡
 - 颜色语义以 `src/theme/colorTokens.ts` 为真源；`success`、`danger`、`brand` 等一等语义色优先走 token，不要在组件里散落硬编码；其中 `danger` 默认态使用 `#D83B44`
 - 激活、选中、当前页等 UI 状态，优先使用 `aria-current`、`aria-pressed`、`aria-selected` 或 `data-*` 属性表达；不要优先新增纯视觉状态 class，除非现有语义属性无法准确表达
