@@ -63,11 +63,17 @@ const parseLatestReleaseManifest = (responseText: string): HazelSpamRelease.Late
     return payload as unknown as HazelSpamRelease.LatestManifest
 }
 
-const fetchLatestReleaseManifest = async (url: string): Promise<HazelSpamRelease.LatestManifest> =>
-    new Promise((resolve, reject) => {
+const fetchLatestReleaseManifest = async (
+    url: string
+): Promise<HazelSpamRelease.LatestManifest> => {
+    const manifestUrl = new URL(url)
+    manifestUrl.searchParams.set('_t', Date.now().toString())
+
+    return new Promise((resolve, reject) => {
         GM_xmlhttpRequest({
             method: 'GET',
-            url,
+            url: manifestUrl.href,
+            nocache: true,
             timeout: 10000,
             onload: (response) => {
                 if (response.status !== 200) {
@@ -94,6 +100,7 @@ const fetchLatestReleaseManifest = async (url: string): Promise<HazelSpamRelease
             }
         })
     })
+}
 
 const getLatestReleaseManifest = async (): Promise<HazelSpamRelease.LatestManifest> => {
     try {
