@@ -36,7 +36,7 @@ export const KUON_REI_SKIN: AppSkin = {
         surfaceBase: '#E8EBE7',
         surfaceRaised: '#F8F9F6',
         surfaceHover: '#EDF2EA',
-        surfaceBorder: '#7B877D',
+        surfaceBorder: '#E4E6E2',
         scrollHint: '#F8F9F6',
 
         textPrimary: '#303632',
@@ -86,7 +86,7 @@ export const KUON_REI_SKIN: AppSkin = {
         surfaceBase: '#222624',
         surfaceRaised: '#303531',
         surfaceHover: '#3A423C',
-        surfaceBorder: '#758078',
+        surfaceBorder: '#3D433E',
         scrollHint: '#303531',
 
         textPrimary: '#F0F3EE',
@@ -114,7 +114,7 @@ export const KUON_REI_SKIN: AppSkin = {
         railBackground: '#303531',
 
         brand: '#F1F8E6',
-        brandBorder: '#758078',
+        brandBorder: '#3D433E',
         brandIcon: '#F1F8E6',
 
         shadowOuter: '#000000',

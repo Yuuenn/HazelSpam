@@ -111,16 +111,26 @@ it('applies a supplied skin in either mode to the panel and its floating surface
         expect(style.textContent).toContain('--hazelspam-color-accent: #4E6B55;')
         expect(style.textContent).toContain('--p-primary-color: #4E6B55;')
         expect(style.textContent).toContain('--p-primary-50: #F1F8E6;')
+        expect(style.textContent).toContain('--p-textarea-hover-border-color: #405C47;')
+        expect(style.textContent).toContain('--p-button-primary-hover-background: #405C47;')
+        expect(style.textContent).toContain('--p-toggleswitch-checked-background: #4E6B55;')
 
         applyAppColorTokens(KUON_REI_SKIN, 'dark', PRIME_KUON_REI_PRIMARY_SCALE)
         expect(style.textContent).toContain('--hazelspam-color-accent: #C9DDBD;')
         expect(style.textContent).toContain('--p-primary-contrast-color: #233127;')
+        expect(style.textContent).toContain('--p-inputtext-hover-border-color: #B5CDA9;')
+        expect(style.textContent).toContain(
+            '--p-textarea-focus-ring-shadow: 0 0 0 3px color-mix(in srgb, #C9DDBD 18%, transparent);'
+        )
+        expect(style.textContent).toContain('--p-button-primary-active-background: #A4BE99;')
+        expect(style.textContent).toContain('--p-checkbox-icon-checked-color: #233127;')
         expect(style.textContent).toContain('--hazelspam-color-danger: #D83B44;')
         expect(style.textContent).toContain('--hazelspam-color-danger-foreground: #F29AA7;')
         expect(style.textContent).toContain('--hazelspam-color-success-foreground: #95C6A5;')
 
         applyAppColorTokens(HAZEL_SKIN, 'dark')
         expect(style.textContent).toContain('--hazelspam-color-accent: #57C7A2;')
+        expect(style.textContent).toContain('--p-button-primary-background: #57C7A2;')
         expect(style.textContent).not.toContain('--p-primary-50:')
         expect(style.textContent).not.toContain('#F29AA7')
         expect(appendChild).toHaveBeenCalledTimes(1)

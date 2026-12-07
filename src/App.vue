@@ -502,7 +502,9 @@ useGlobalScrollbarStyle()
 }
 
 :global(.hazelspam-toast.p-toast .p-toast-close-button .p-toast-close-icon) {
-    font-size: var(--hazelspam-icon-btn-icon-size, 12px);
+    font-size: var(--hazelspam-icon-btn-icon-size, var(--hazelspam-type-size-caption));
+    width: 1em;
+    height: 1em;
     line-height: 1;
 }
 

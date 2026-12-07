@@ -253,6 +253,7 @@ watch(
                 <h3>发送文本</h3>
                 <div class="text-tools">
                     <AppButton
+                        app-style="icon"
                         tone="surface"
                         class="tool-btn"
                         icon="pi pi-face-smile"
@@ -260,6 +261,7 @@ watch(
                         :disabled="moduleStore.moduleConfig.textSpam.enable"
                     />
                     <AppButton
+                        app-style="icon"
                         tone="dangerSurface"
                         class="tool-btn tool-btn--danger"
                         icon="pi pi-trash"
@@ -366,6 +368,7 @@ watch(
                     <div class="tabs-footer-actions">
                         <AppButton
                             app-style="action"
+                            tone="primary"
                             size="small"
                             label="修改当前标签页标题"
                             icon="pi pi-bookmark"
@@ -594,9 +597,6 @@ watch(
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
-    background: var(--hazelspam-color-field-bg, var(--p-form-field-background));
-    border-color: var(--hazelspam-color-field-border, var(--p-form-field-border-color));
-    color: var(--hazelspam-color-field-text, var(--p-form-field-color));
 }
 
 .preview-title {
@@ -634,8 +634,6 @@ watch(
     font-size: var(--editor-font-size);
     line-height: var(--editor-line-height);
     padding: var(--editor-padding-y) var(--editor-padding-x);
-    background: var(--hazelspam-color-field-bg, var(--p-form-field-background));
-    border-color: var(--hazelspam-color-field-border, var(--p-form-field-border-color));
 }
 
 .preview-base::placeholder {

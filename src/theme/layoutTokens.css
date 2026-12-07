@@ -69,7 +69,7 @@
     --hazelspam-size-brand-icon: 25px;
     --hazelspam-size-help-trigger: 22px;
     --hazelspam-size-tooltip-gap: 10px;
-    --hazelspam-size-tooltip-arrow-offset: 4px;
+    --hazelspam-size-tooltip-arrow-overlap: 1px;
     --hazelspam-size-tooltip-nudge: 2px;
     --hazelspam-size-tooltip-arrow-height: 5px;
     --hazelspam-size-tooltip-arrow-width: 6px;

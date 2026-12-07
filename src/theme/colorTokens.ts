@@ -84,8 +84,37 @@ export const PRIME_HAZEL_FOCUS_RING = {
     shadow: '0 0 0 3px color-mix(in srgb, {primary.color} 18%, transparent)'
 }
 
-const createPrimeCompatibilityTokens = (semantics: ThemeSemantics): ColorTokenMap => {
-    const formField = createFormFieldTokens(semantics)
+const createPrimeTextFieldTokens = (
+    component: 'inputtext' | 'textarea',
+    field: ReturnType<typeof createFormFieldTokens>,
+    focusRingColor: string,
+    focusRingShadow: string
+): ColorTokenMap => ({
+    [`--p-${component}-background`]: field.background,
+    [`--p-${component}-disabled-background`]: field.disabledBackground,
+    [`--p-${component}-filled-background`]: field.filledBackground,
+    [`--p-${component}-filled-hover-background`]: field.filledHoverBackground,
+    [`--p-${component}-filled-focus-background`]: field.filledFocusBackground,
+    [`--p-${component}-border-color`]: field.borderColor,
+    [`--p-${component}-hover-border-color`]: field.hoverBorderColor,
+    [`--p-${component}-focus-border-color`]: field.focusBorderColor,
+    [`--p-${component}-invalid-border-color`]: field.invalidBorderColor,
+    [`--p-${component}-color`]: field.color,
+    [`--p-${component}-disabled-color`]: field.disabledColor,
+    [`--p-${component}-placeholder-color`]: field.placeholderColor,
+    [`--p-${component}-focus-ring-color`]: focusRingColor,
+    [`--p-${component}-focus-ring-shadow`]: focusRingShadow
+})
+
+const createPrimeCompatibilityTokens = (
+    semantics: ThemeSemantics,
+    mode: AppThemeMode,
+    formField: ReturnType<typeof createFormFieldTokens>,
+    focusRingColor: string,
+    focusRingShadow: string
+): ColorTokenMap => {
+    const surface = semantics.surfaceScale
+    const dark = mode === 'dark'
 
     return {
         '--p-surface-0': semantics.surfaceScale[0],
@@ -132,9 +161,62 @@ const createPrimeCompatibilityTokens = (semantics: ThemeSemantics): ColorTokenMa
         '--p-form-field-icon-color': formField.iconColor,
         '--p-focus-ring-width': FOCUS_RING_WIDTH,
         '--p-focus-ring-style': FOCUS_RING_STYLE,
-        '--p-focus-ring-color': createFocusRingColor(semantics.primary),
+        '--p-focus-ring-color': focusRingColor,
         '--p-focus-ring-offset': FOCUS_RING_OFFSET,
-        '--p-focus-ring-shadow': createFocusRingShadow(semantics.primary)
+        '--p-focus-ring-shadow': focusRingShadow,
+
+        ...createPrimeTextFieldTokens('inputtext', formField, focusRingColor, focusRingShadow),
+        ...createPrimeTextFieldTokens('textarea', formField, focusRingColor, focusRingShadow),
+        '--p-button-primary-background': semantics.primary,
+        '--p-button-primary-hover-background': semantics.primaryHover,
+        '--p-button-primary-active-background': semantics.primaryActive,
+        '--p-button-primary-border-color': semantics.primary,
+        '--p-button-primary-hover-border-color': semantics.primaryHover,
+        '--p-button-primary-active-border-color': semantics.primaryActive,
+        '--p-button-primary-color': semantics.primaryContrast,
+        '--p-button-primary-hover-color': semantics.primaryContrast,
+        '--p-button-primary-active-color': semantics.primaryContrast,
+        '--p-button-primary-focus-ring-color': focusRingColor,
+        '--p-button-text-primary-color': semantics.primary,
+        '--p-button-text-primary-hover-background': semantics.highlightBackground,
+        '--p-button-text-primary-active-background': semantics.highlightFocusBackground,
+        '--p-toggleswitch-background': surface[dark ? 700 : 300],
+        '--p-toggleswitch-hover-background': surface[dark ? 600 : 400],
+        '--p-toggleswitch-disabled-background': dark ? surface[600] : formField.disabledBackground,
+        '--p-toggleswitch-checked-background': semantics.primary,
+        '--p-toggleswitch-checked-hover-background': semantics.primaryHover,
+        '--p-toggleswitch-handle-background': surface[dark ? 400 : 0],
+        '--p-toggleswitch-handle-hover-background': surface[dark ? 300 : 0],
+        '--p-toggleswitch-handle-disabled-background': dark
+            ? surface[900]
+            : formField.disabledColor,
+        '--p-toggleswitch-handle-checked-background': surface[dark ? 900 : 0],
+        '--p-toggleswitch-handle-checked-hover-background': surface[dark ? 900 : 0],
+        '--p-toggleswitch-focus-ring-color': focusRingColor,
+        '--p-toggleswitch-focus-ring-shadow': focusRingShadow,
+        '--p-checkbox-background': formField.background,
+        '--p-checkbox-disabled-background': formField.disabledBackground,
+        '--p-checkbox-checked-background': semantics.primary,
+        '--p-checkbox-checked-hover-background': semantics.primaryHover,
+        '--p-checkbox-border-color': formField.borderColor,
+        '--p-checkbox-hover-border-color': formField.hoverBorderColor,
+        '--p-checkbox-focus-border-color': formField.borderColor,
+        '--p-checkbox-checked-border-color': semantics.primary,
+        '--p-checkbox-checked-hover-border-color': semantics.primaryHover,
+        '--p-checkbox-checked-focus-border-color': semantics.primary,
+        '--p-checkbox-checked-disabled-border-color': formField.borderColor,
+        '--p-checkbox-icon-checked-color': semantics.primaryContrast,
+        '--p-checkbox-icon-checked-hover-color': semantics.primaryContrast,
+        '--p-checkbox-focus-ring-color': focusRingColor,
+        '--p-checkbox-focus-ring-shadow': focusRingShadow,
+        '--p-slider-track-background': semantics.surfaceBorder,
+        '--p-slider-range-background': semantics.primary,
+        '--p-slider-handle-background': semantics.surfaceBorder,
+        '--p-slider-handle-hover-background': semantics.surfaceBorder,
+        '--p-slider-handle-content-background': surface[dark ? 950 : 0],
+        '--p-slider-handle-content-hover-background': semantics.surfaceRaised,
+        '--p-slider-handle-focus-ring-color': focusRingColor,
+        '--p-slider-handle-focus-ring-shadow': focusRingShadow
     }
 }
 
@@ -145,7 +227,13 @@ const createAppColorTokens = (skin: AppSkin, mode: AppThemeMode): ColorTokenMap 
     const focusRingShadow = createFocusRingShadow(semantics.primary)
 
     return {
-        ...createPrimeCompatibilityTokens(semantics),
+        ...createPrimeCompatibilityTokens(
+            semantics,
+            mode,
+            formField,
+            focusRingColor,
+            focusRingShadow
+        ),
         '--hazelspam-color-accent': semantics.primary,
         '--hazelspam-color-accent-hover': semantics.primaryHover,
         '--hazelspam-color-accent-active': semantics.primaryActive,

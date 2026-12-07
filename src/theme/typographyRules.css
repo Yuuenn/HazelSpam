@@ -23,7 +23,7 @@
 .hazelspam-root button,
 .hazelspam-root select {
     font-family: var(--hazelspam-font-family);
-    font-size: var(--hazelspam-type-size-body) !important;
+    font-size: var(--hazelspam-control-font-size, var(--hazelspam-type-size-body)) !important;
     line-height: var(--hazelspam-line-height);
 }
 

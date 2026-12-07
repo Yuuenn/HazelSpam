@@ -220,18 +220,22 @@ const isActive = (key: MenuIndex) => uiStore.uiConfig.activeMenuIndex === key
 .hazelspam-rail__tooltip-anchor::before {
     content: '';
     position: absolute;
-    left: calc(100% + var(--hazelspam-size-tooltip-arrow-offset, 4px));
+    left: calc(
+        100% + var(--hazelspam-size-tooltip-gap, 10px) -
+            var(--hazelspam-size-tooltip-arrow-width, 6px)
+    );
     top: 50%;
     transform: translateY(-50%) translateX(calc(-1 * var(--hazelspam-size-tooltip-nudge, 2px)));
     opacity: 0;
     pointer-events: none;
     z-index: 51020;
-    border-style: solid;
-    border-width: var(--hazelspam-size-tooltip-arrow-height, 5px) var(--hazelspam-size-tooltip-arrow-width, 6px)
-        var(--hazelspam-size-tooltip-arrow-height, 5px) 0;
-    border-color: transparent
-        color-mix(in srgb, var(--hazelspam-color-tooltip-bg, #0f172a) 92%, transparent) transparent
-        transparent;
+    width: calc(
+        var(--hazelspam-size-tooltip-arrow-width, 6px) +
+            var(--hazelspam-size-tooltip-arrow-overlap, 1px)
+    );
+    height: calc(2 * var(--hazelspam-size-tooltip-arrow-height, 5px));
+    background: color-mix(in srgb, var(--hazelspam-color-tooltip-bg, #0f172a) 92%, transparent);
+    clip-path: polygon(0 50%, 100% 0, 100% 100%);
     transition:
         opacity var(--hazelspam-motion-duration-normal, 0.16s) var(--hazelspam-motion-ease-standard, ease),
         transform var(--hazelspam-motion-duration-normal, 0.16s) var(--hazelspam-motion-ease-standard, ease);

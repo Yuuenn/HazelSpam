@@ -61,7 +61,7 @@ const {
                         <div class="setting-control-item setting-control-item--switch">
                             <label class="setting-control-label">移除弹幕栏滚动条</label>
                             <span
-                                class="setting-control-trigger setting-control-trigger--hint"
+                                class="setting-control-trigger"
                                 v-tooltip.bottom="tooltipBindings.hideDanmakuHistoryScrollbar"
                             >
                                 <ToggleSwitch
@@ -73,7 +73,7 @@ const {
                         <div class="setting-control-item setting-control-item--switch">
                             <label class="setting-control-label">自动获取更新信息</label>
                             <span
-                                class="setting-control-trigger setting-control-trigger--hint"
+                                class="setting-control-trigger"
                                 v-tooltip.bottom="tooltipBindings.autoCheckUpdate"
                             >
                                 <ToggleSwitch
@@ -87,7 +87,7 @@ const {
                         <div class="setting-control-item setting-control-item--switch">
                             <label class="setting-control-label">打开直播间后自动发车</label>
                             <span
-                                class="setting-control-trigger setting-control-trigger--hint"
+                                class="setting-control-trigger"
                                 v-tooltip.bottom="tooltipBindings.saveSpamStatus"
                             >
                                 <ToggleSwitch
@@ -480,6 +480,7 @@ const {
 }
 
 .setting-theme-select {
+    --hazelspam-control-font-size: var(--hazelspam-type-size-body-sm);
     width: 100%;
     display: flex;
     gap: var(--hazelspam-space-xs);
@@ -567,16 +568,11 @@ const {
     justify-content: center;
     gap: var(--hazelspam-space-xs);
     width: 100%;
-    font-size: var(--hazelspam-type-size-caption);
     font-weight: var(--hazelspam-type-weight-medium);
 }
 
-.setting-theme-option span {
-    font-size: inherit;
-}
-
 .setting-theme-option i {
-    font-size: var(--hazelspam-type-size-caption);
+    font-size: inherit;
     color: inherit;
 }
 

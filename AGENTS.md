@@ -219,6 +219,8 @@ Vue / 样式规则：
 - 滚动责任应单一且允许链式传递：避免多层 `overflow` 互相抢滚动；堆叠态下内层滚到边缘后，应允许滚轮继续传递给上层，而不是制造滚动陷阱
 - 按钮语义按两层拆分：`appStyle` 负责形状与布局语义，`tone` 负责颜色语义；业务层优先使用 `tone`，不要继续用 `severity + outlined` 手工拼出主次、危险、成功按钮
 - `src/theme/buttonRules.css` 优先基于 `data-hazelspam-button-style` 和 `data-hazelspam-button-tone` 写规则，不要把 `.p-button` 当成业务语义入口类
+- 面板动作通过 `AppButton` 显式选择 `tone`，PrimeVue 内置按钮通过 props 或 PT 接入相同语义。按钮字号由共享规则在控件根节点绑定，普通按钮用 `body`，紧凑动作和设置选项用 `body-sm`，紧凑图标按钮用 `caption`。`label`、插槽文字和图标继承控件字号，SVG 图标按 `1em` 尺寸绘制。
+- 新增或修改 PrimeVue 控件时，检查实际使用的组件级 `--p-*` 变量。颜色与交互状态在 `colorTokens.ts` 中从当前皮肤映射到 HazelSpam 面板和 Teleport 浮层，避免组件继承全局初始配色。用两套皮肤的浅色和深色模式核对悬停、聚焦、按下、选中及禁用态。
 - PrimeVue `v-tooltip` 在 HazelSpam 面板内必须复用 `APP_TOOLTIP_CLASS` / `APP_TOOLTIP_UP_CLASS` 这类自有浮层 class 和共享 tooltip 规则，不要在业务组件里直接改 `.p-tooltip`；tooltip 的宽度与折行优先通过共享 token 和浮层样式约束，避免在窄宽或滚动容器里退化成极窄单列气泡
 - 颜色语义以 `src/theme/colorTokens.ts` 为真源；`success`、`danger`、`brand` 等一等语义色优先走 token，不要在组件里散落硬编码；其中 `danger` 默认态使用 `#D83B44`
 - 激活、选中、当前页等 UI 状态，优先使用 `aria-current`、`aria-pressed`、`aria-selected` 或 `data-*` 属性表达；不要优先新增纯视觉状态 class，除非现有语义属性无法准确表达

@@ -96,20 +96,26 @@ ${tooltipUpSelector} .p-tooltip-arrow {
     border-style: solid;
 }
 ${tooltipSelector}.p-tooltip-right .p-tooltip-arrow,
-${tooltipUpSelector}.p-tooltip-right .p-tooltip-arrow {
-    left: 1px !important;
+${tooltipUpSelector}.p-tooltip-right .p-tooltip-arrow,
+${tooltipSelector}.p-tooltip-left .p-tooltip-arrow,
+${tooltipUpSelector}.p-tooltip-left .p-tooltip-arrow {
+    position: absolute;
+    top: 50%;
     margin-top: calc(-1 * var(--hazelspam-size-tooltip-arrow-height, 5px)) !important;
-    border-width: var(--hazelspam-size-tooltip-arrow-height, 5px) var(--hazelspam-size-tooltip-arrow-width, 6px)
-        var(--hazelspam-size-tooltip-arrow-height, 5px) 0 !important;
-    border-right-color: var(--hazelspam-tooltip-bg-current) !important;
+    width: calc(var(--hazelspam-size-tooltip-arrow-width, 6px) + var(--hazelspam-size-tooltip-arrow-overlap, 1px));
+    height: calc(2 * var(--hazelspam-size-tooltip-arrow-height, 5px));
+    border: 0 !important;
+    background: var(--hazelspam-tooltip-bg-current);
+}
+${tooltipSelector}.p-tooltip-right .p-tooltip-arrow,
+${tooltipUpSelector}.p-tooltip-right .p-tooltip-arrow {
+    left: 0 !important;
+    clip-path: polygon(0 50%, 100% 0, 100% 100%);
 }
 ${tooltipSelector}.p-tooltip-left .p-tooltip-arrow,
 ${tooltipUpSelector}.p-tooltip-left .p-tooltip-arrow {
-    right: 1px !important;
-    margin-top: calc(-1 * var(--hazelspam-size-tooltip-arrow-height, 5px)) !important;
-    border-width: var(--hazelspam-size-tooltip-arrow-height, 5px) 0 var(--hazelspam-size-tooltip-arrow-height, 5px)
-        var(--hazelspam-size-tooltip-arrow-width, 6px) !important;
-    border-left-color: var(--hazelspam-tooltip-bg-current) !important;
+    right: 0 !important;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 ${tooltipSelector}.p-tooltip-bottom .p-tooltip-arrow,
 ${tooltipUpSelector}.p-tooltip-bottom .p-tooltip-arrow {
