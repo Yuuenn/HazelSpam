@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { defineAsyncComponent } from 'vue'
 import FileUpload from 'primevue/fileupload'
 import SelectButton from 'primevue/selectbutton'
 import ToggleSwitch from 'primevue/toggleswitch'
 import AppButton from './AppButton.vue'
+import SkinSelect from './SkinSelect.vue'
 import { useSettingView } from '@/composables/useSettingView'
 import {
     PRODUCT_AUTHOR,
@@ -14,10 +14,6 @@ import {
     PROJECT_HOMEPAGE_URL
 } from '@/constants/brand'
 import brandLogoUrl from '@/assets/Icon.svg?url'
-
-const SkinPreviewControl = import.meta.env.DEV
-    ? defineAsyncComponent(() => import('./SkinPreviewControl.vue'))
-    : null
 
 const {
     APP_VERSION,
@@ -109,7 +105,7 @@ const {
                         <div class="setting-control-grid setting-control-grid--single">
                             <div class="setting-control-item">
                                 <span
-                                    class="setting-control-trigger setting-control-trigger--block setting-control-trigger--hint"
+                                    class="setting-control-trigger setting-control-trigger--block"
                                     v-tooltip.bottom="tooltipBindings.exportAllTextTabs"
                                 >
                                     <AppButton
@@ -124,7 +120,7 @@ const {
 
                             <div class="setting-control-item">
                                 <span
-                                    class="setting-control-trigger setting-control-trigger--block setting-control-trigger--hint"
+                                    class="setting-control-trigger setting-control-trigger--block"
                                     v-tooltip.bottom="tooltipBindings.importTextTabs"
                                 >
                                     <FileUpload
@@ -154,7 +150,7 @@ const {
                         <div class="setting-control-item">
                             <label class="setting-control-label">{{ PRODUCT_NAME }} 深浅主题</label>
                             <div
-                                class="setting-control-trigger setting-control-trigger--block setting-control-trigger--hint"
+                                class="setting-control-trigger setting-control-trigger--block"
                                 v-tooltip.bottom="tooltipBindings.pluginTheme"
                             >
                                 <SelectButton
@@ -174,11 +170,11 @@ const {
                                 </SelectButton>
                             </div>
                         </div>
-                        <div
-                            v-if="SkinPreviewControl"
-                            class="setting-control-item setting-control-item--switch"
-                        >
-                            <component :is="SkinPreviewControl" />
+                        <div class="setting-control-item">
+                            <span id="hazelspam-skin-label" class="setting-control-label">
+                                {{ PRODUCT_NAME }} 配色方案
+                            </span>
+                            <SkinSelect />
                         </div>
                     </div>
                 </section>
@@ -242,7 +238,7 @@ const {
                         <div class="setting-control-grid setting-control-grid--single">
                             <div class="setting-control-item">
                                 <span
-                                    class="setting-control-trigger setting-control-trigger--block setting-control-trigger--hint"
+                                    class="setting-control-trigger setting-control-trigger--block"
                                     v-tooltip.bottom="tooltipBindings.resetUserSettings"
                                 >
                                     <AppButton
@@ -270,7 +266,7 @@ const {
 
                             <div class="setting-control-item">
                                 <span
-                                    class="setting-control-trigger setting-control-trigger--block setting-control-trigger--hint"
+                                    class="setting-control-trigger setting-control-trigger--block"
                                     v-tooltip.bottom="tooltipBindings.resetAll"
                                 >
                                     <AppButton
@@ -433,10 +429,6 @@ const {
     align-items: flex-start;
 }
 
-.setting-control-item--hint {
-    cursor: help;
-}
-
 .setting-control-label {
     font-size: var(--hazelspam-type-size-body-sm);
     font-weight: var(--hazelspam-type-weight-medium);
@@ -451,10 +443,6 @@ const {
 
 .setting-control-trigger--block {
     width: 100%;
-}
-
-.setting-control-trigger--hint {
-    cursor: help;
 }
 
 .setting-control-item small {
@@ -696,7 +684,6 @@ const {
 
 .about-actions {
     width: 100%;
-    max-width: 460px;
     display: flex;
     flex-direction: column;
     gap: var(--hazelspam-space-md);
@@ -740,8 +727,7 @@ const {
         align-items: stretch;
     }
 
-    .about-main,
-    .about-actions {
+    .about-main {
         max-width: none;
     }
 

@@ -15,6 +15,7 @@ describe('storage schema', () => {
         expect(ui.activeMenuIndex).toBe('TextView')
         expect(ui.isShowPanel).toBe(false)
         expect(ui.followBiliTheme).toBe(true)
+        expect(ui.skinId).toBe('jellora')
         expect(ui.hideDanmakuHistoryScrollbar).toBe(true)
     })
 
@@ -82,6 +83,7 @@ describe('storage schema', () => {
             isShowPanel: 'invalid',
             isCollapsed: false,
             theme: 'invalid',
+            skinId: 'invalid',
             followBiliTheme: 'invalid',
             hideDanmakuHistoryScrollbar: 'invalid'
         })
@@ -91,6 +93,7 @@ describe('storage schema', () => {
             isShowPanel: false,
             isCollapsed: false,
             theme: 'light',
+            skinId: 'jellora',
             followBiliTheme: true,
             hideDanmakuHistoryScrollbar: true
         })
@@ -106,6 +109,16 @@ describe('storage schema', () => {
         expect(ui).not.toHaveProperty('syncHostThemeWithBrowser')
         expect(ui.followBiliTheme).toBe(false)
         expect(ui.theme).toBe('dark')
+    })
+
+    it('preserves supported skin IDs independently of theme and rejects unknown IDs', () => {
+        expect(sanitizeUiConfig({ skinId: 'melovely', theme: 'dark' })).toMatchObject({
+            skinId: 'melovely',
+            theme: 'dark'
+        })
+        for (const skinId of [null, 42, 'Melovely', 'constructor', '__proto__']) {
+            expect(sanitizeUiConfig({ skinId }).skinId).toBe('jellora')
+        }
     })
 
     it('accepts CrybabyView as a supported ui menu value', () => {

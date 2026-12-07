@@ -1,47 +1,6 @@
-export type AppThemeMode = 'light' | 'dark'
+import type { AppSkin, AppSkinColors } from './skinTypes'
 
-export type ThemeSemantics = {
-    surfaceScale: Record<number, string>
-    surfaceBase: string
-    surfaceRaised: string
-    surfaceHover: string
-    surfaceBorder: string
-    scrollHint: string
-    textPrimary: string
-    textMuted: string
-    primary: string
-    primaryHover: string
-    primaryActive: string
-    primaryContrast: string
-    success: string
-    successHover: string
-    successActive: string
-    successForeground?: string
-    danger: string
-    dangerHover: string
-    dangerActive: string
-    dangerForeground?: string
-    highlightBackground: string
-    highlightFocusBackground: string
-    tooltipBackground: string
-    railBackground: string
-    brand: string
-    brandBorder: string
-    brandIcon: string
-    shadowOuter: string
-    shadowInner: string
-    inlineActionHover: string
-    inlineActionHoverBackground: string
-    warning: string
-    helpWarn: string
-    badgeRunning: string
-    badgeReady: string
-    sortButtonText: string
-}
-
-export type AppSkin = Readonly<Record<AppThemeMode, ThemeSemantics>>
-
-export const PRIME_HAZEL_PRIMARY_SCALE = {
+const JELLORA_PRIMARY_SCALE = {
     50: '#EDF7F3',
     100: '#D7EEE6',
     200: '#BFE3D6',
@@ -55,7 +14,7 @@ export const PRIME_HAZEL_PRIMARY_SCALE = {
     950: '#102E2A'
 }
 
-export const HAZEL_SKIN: AppSkin = {
+const JELLORA_COLORS: AppSkinColors = {
     light: {
         surfaceScale: {
             0: '#FFFFFF',
@@ -155,3 +114,15 @@ export const HAZEL_SKIN: AppSkin = {
         sortButtonText: '#FFFFFF'
     }
 }
+
+export const JELLORA_SKIN = {
+    id: 'jellora',
+    nameEn: 'Jellora',
+    nameZh: '青冻满樱',
+    previewColors: {
+        light: JELLORA_COLORS.light.primary,
+        dark: JELLORA_COLORS.dark.primary
+    },
+    primaryScale: JELLORA_PRIMARY_SCALE,
+    colors: JELLORA_COLORS
+} as const satisfies AppSkin

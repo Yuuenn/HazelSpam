@@ -1,5 +1,6 @@
 import { APP_COLOR_SCOPE_SELECTOR, APP_COLOR_STYLE_ID } from '@/constants/brand'
-import { HAZEL_SKIN, type AppSkin, type AppThemeMode, type ThemeSemantics } from './hazelSkin'
+import { DEFAULT_SKIN } from './builtinSkins'
+import type { AppSkin, AppSkinColors, AppThemeMode, ThemeSemantics } from './skinTypes'
 
 type ColorTokenMap = Record<string, string>
 
@@ -71,12 +72,12 @@ const createPrimeColorScheme = (semantics: ThemeSemantics) => {
     }
 }
 
-export const PRIME_HAZEL_COLOR_SCHEME = {
-    light: createPrimeColorScheme(HAZEL_SKIN.light),
-    dark: createPrimeColorScheme(HAZEL_SKIN.dark)
+export const PRIME_DEFAULT_COLOR_SCHEME = {
+    light: createPrimeColorScheme(DEFAULT_SKIN.colors.light),
+    dark: createPrimeColorScheme(DEFAULT_SKIN.colors.dark)
 }
 
-export const PRIME_HAZEL_FOCUS_RING = {
+export const PRIME_FOCUS_RING = {
     width: FOCUS_RING_WIDTH,
     style: FOCUS_RING_STYLE,
     color: '{primary.color}',
@@ -84,8 +85,8 @@ export const PRIME_HAZEL_FOCUS_RING = {
     shadow: '0 0 0 3px color-mix(in srgb, {primary.color} 18%, transparent)'
 }
 
-const createPrimeTextFieldTokens = (
-    component: 'inputtext' | 'textarea',
+const createPrimeFieldTokens = (
+    component: 'inputtext' | 'textarea' | 'select',
     field: ReturnType<typeof createFormFieldTokens>,
     focusRingColor: string,
     focusRingShadow: string
@@ -165,8 +166,20 @@ const createPrimeCompatibilityTokens = (
         '--p-focus-ring-offset': FOCUS_RING_OFFSET,
         '--p-focus-ring-shadow': focusRingShadow,
 
-        ...createPrimeTextFieldTokens('inputtext', formField, focusRingColor, focusRingShadow),
-        ...createPrimeTextFieldTokens('textarea', formField, focusRingColor, focusRingShadow),
+        ...createPrimeFieldTokens('inputtext', formField, focusRingColor, focusRingShadow),
+        ...createPrimeFieldTokens('textarea', formField, focusRingColor, focusRingShadow),
+        ...createPrimeFieldTokens('select', formField, focusRingColor, focusRingShadow),
+        '--p-select-dropdown-color': formField.iconColor,
+        '--p-select-overlay-background': semantics.surfaceRaised,
+        '--p-select-overlay-border-color': semantics.surfaceBorder,
+        '--p-select-overlay-color': semantics.textPrimary,
+        '--p-select-option-color': semantics.textPrimary,
+        '--p-select-option-focus-color': semantics.textPrimary,
+        '--p-select-option-focus-background': semantics.surfaceHover,
+        '--p-select-option-selected-color': semantics.textPrimary,
+        '--p-select-option-selected-background': semantics.highlightBackground,
+        '--p-select-option-selected-focus-color': semantics.textPrimary,
+        '--p-select-option-selected-focus-background': semantics.highlightFocusBackground,
         '--p-button-primary-background': semantics.primary,
         '--p-button-primary-hover-background': semantics.primaryHover,
         '--p-button-primary-active-background': semantics.primaryActive,
@@ -220,8 +233,8 @@ const createPrimeCompatibilityTokens = (
     }
 }
 
-const createAppColorTokens = (skin: AppSkin, mode: AppThemeMode): ColorTokenMap => {
-    const semantics = skin[mode]
+const createAppColorTokens = (colors: AppSkinColors, mode: AppThemeMode): ColorTokenMap => {
+    const semantics = colors[mode]
     const formField = createFormFieldTokens(semantics)
     const focusRingColor = createFocusRingColor(semantics.primary)
     const focusRingShadow = createFocusRingShadow(semantics.primary)
@@ -291,22 +304,16 @@ const createAppColorTokens = (skin: AppSkin, mode: AppThemeMode): ColorTokenMap 
 }
 
 export const APP_COLOR_TOKENS: Record<AppThemeMode, ColorTokenMap> = {
-    light: createAppColorTokens(HAZEL_SKIN, 'light'),
-    dark: createAppColorTokens(HAZEL_SKIN, 'dark')
+    light: createAppColorTokens(DEFAULT_SKIN.colors, 'light'),
+    dark: createAppColorTokens(DEFAULT_SKIN.colors, 'dark')
 }
 
-export const applyAppColorTokens = (
-    skin: AppSkin,
-    mode: AppThemeMode,
-    primaryScale?: Readonly<Record<number, string>>
-) => {
+export const applyAppColorTokens = (skin: AppSkin, mode: AppThemeMode) => {
     if (typeof document === 'undefined') return
 
-    const tokens = createAppColorTokens(skin, mode)
-    if (primaryScale) {
-        for (const [level, color] of Object.entries(primaryScale)) {
-            tokens[`--p-primary-${level}`] = color
-        }
+    const tokens = createAppColorTokens(skin.colors, mode)
+    for (const [level, color] of Object.entries(skin.primaryScale)) {
+        tokens[`--p-primary-${level}`] = color
     }
     const tokenRules = Object.entries(tokens)
         .map(([name, value]) => `${name}: ${value};`)

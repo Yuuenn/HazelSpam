@@ -1,7 +1,7 @@
 import { definePreset } from '@primeuix/themes'
 import Aura from '@primeuix/themes/aura'
-import { PRIME_HAZEL_COLOR_SCHEME, PRIME_HAZEL_FOCUS_RING } from './colorTokens'
-import { PRIME_HAZEL_PRIMARY_SCALE } from './hazelSkin'
+import { DEFAULT_SKIN } from './builtinSkins'
+import { PRIME_DEFAULT_COLOR_SCHEME, PRIME_FOCUS_RING } from './colorTokens'
 
 const APP_BUTTON_TOKENS = {
     root: {
@@ -110,9 +110,9 @@ const APP_BUTTON_TOKENS = {
 
 const MonochromePreset = definePreset(Aura, {
     semantic: {
-        primary: PRIME_HAZEL_PRIMARY_SCALE,
-        focusRing: PRIME_HAZEL_FOCUS_RING,
-        colorScheme: PRIME_HAZEL_COLOR_SCHEME
+        primary: DEFAULT_SKIN.primaryScale,
+        focusRing: PRIME_FOCUS_RING,
+        colorScheme: PRIME_DEFAULT_COLOR_SCHEME
     },
     components: {
         button: APP_BUTTON_TOKENS

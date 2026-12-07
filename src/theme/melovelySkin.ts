@@ -1,6 +1,6 @@
-import type { AppSkin } from './hazelSkin'
+import type { AppSkin, AppSkinColors } from './skinTypes'
 
-export const PRIME_KUON_REI_PRIMARY_SCALE = {
+const MELOVELY_PRIMARY_SCALE = {
     50: '#F1F8E6',
     100: '#E4EFD9',
     200: '#C9DDBD',
@@ -14,7 +14,7 @@ export const PRIME_KUON_REI_PRIMARY_SCALE = {
     950: '#233127'
 }
 
-const KUON_REI_SURFACE_SCALE = {
+const MELOVELY_SURFACE_SCALE = {
     0: '#FFFFFF',
     50: '#FCFDFB',
     100: '#F8F9F6',
@@ -29,9 +29,9 @@ const KUON_REI_SURFACE_SCALE = {
     950: '#171B18'
 }
 
-export const KUON_REI_SKIN: AppSkin = {
+const MELOVELY_COLORS: AppSkinColors = {
     light: {
-        surfaceScale: KUON_REI_SURFACE_SCALE,
+        surfaceScale: MELOVELY_SURFACE_SCALE,
 
         surfaceBase: '#E8EBE7',
         surfaceRaised: '#F8F9F6',
@@ -81,7 +81,7 @@ export const KUON_REI_SKIN: AppSkin = {
     },
 
     dark: {
-        surfaceScale: KUON_REI_SURFACE_SCALE,
+        surfaceScale: MELOVELY_SURFACE_SCALE,
 
         surfaceBase: '#222624',
         surfaceRaised: '#303531',
@@ -131,3 +131,15 @@ export const KUON_REI_SKIN: AppSkin = {
         sortButtonText: '#233127'
     }
 }
+
+export const MELOVELY_SKIN = {
+    id: 'melovely',
+    nameEn: 'Melovely',
+    nameZh: '蜜瓜甜恋',
+    previewColors: {
+        light: MELOVELY_COLORS.light.primary,
+        dark: MELOVELY_COLORS.dark.primary
+    },
+    primaryScale: MELOVELY_PRIMARY_SCALE,
+    colors: MELOVELY_COLORS
+} as const satisfies AppSkin

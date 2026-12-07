@@ -28,4 +28,17 @@ describe('Storage', () => {
         expect(gmDeleteValueMock).toHaveBeenNthCalledWith(2, 'modules')
         expect(gmDeleteValueMock).toHaveBeenCalledTimes(2)
     })
+
+    it('persists the selected color scheme and restores the default for existing settings', async () => {
+        const { default: Storage } = await import('@/utils/storage')
+        gmGetValueMock.mockReturnValue({ theme: 'dark' })
+        const oldConfig = Storage.getUiConfig()
+        expect(oldConfig.skinId).toBe('jellora')
+
+        Storage.setUiConfig({ ...oldConfig, skinId: 'melovely' })
+        const savedConfig = gmSetValueMock.mock.calls.at(-1)?.[1]
+        expect(savedConfig).toMatchObject({ skinId: 'melovely', theme: 'dark' })
+        gmGetValueMock.mockReturnValue(savedConfig)
+        expect(Storage.getUiConfig().skinId).toBe('melovely')
+    })
 })

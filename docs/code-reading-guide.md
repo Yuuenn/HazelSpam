@@ -87,7 +87,9 @@ store 中也保留了兼容别名：
 ## 5. 主题相关文件
 
 - 面板跟随：`src/composables/useHostThemeSync.ts`
-- Hazel 皮肤的深浅配色：`src/theme/hazelSkin.ts`
+- HazelSpam 配色方案：内置皮肤在 `src/theme/builtinSkins.ts` 注册，默认方案为 Jellora - 青冻满樱。
+- 当前配色通过 `uiConfig.skinId` 持久化，旧配置缺省及不支持的 ID 回退到默认方案。重置用户设置时恢复默认配色。
+- 皮肤元数据：`id` 用小写英文标识，`nameEn` 保留英文注册名称大小写，`nameZh` 为中文显示名，`previewColors.light` 和 `previewColors.dark` 为浅深双色预览。选择器显示「英文名 - 中文名」。
 - 根据皮肤和深浅模式生成面板及浮层的配色 token：`src/theme/colorTokens.ts`
 - 状态模型和研究分支：`docs/bilibili-live-theme-model.md`
 

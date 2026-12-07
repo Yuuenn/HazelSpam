@@ -9,8 +9,7 @@ import { useAppButtonInjection } from './composables/useAppButtonInjection'
 import { useGlobalScrollbarStyle } from './composables/useGlobalScrollbarStyle'
 import { useHostThemeSync } from './composables/useHostThemeSync'
 import { applyAppColorTokens } from './theme/colorTokens'
-import { HAZEL_SKIN } from './theme/hazelSkin'
-import { KUON_REI_SKIN, PRIME_KUON_REI_PRIMARY_SCALE } from './theme/kuonReiSkin'
+import { BUILTIN_SKINS } from './theme/builtinSkins'
 import PanelMenu from './components/PanelMenu.vue'
 import PanelContent from './components/PanelContent.vue'
 import UpdateNoticeDialog from './components/UpdateNoticeDialog.vue'
@@ -39,13 +38,8 @@ const panelVisible = toRef(uiStore.uiConfig, 'isShowPanel')
 const { shellStageClass, shellStageStyle, updateShellViewport } = useAppShellLayout(panelVisible)
 const { hostTheme, syncThemeFromHost } = useHostThemeSync(uiStore.uiConfig)
 watchEffect(() => {
-    const mode = uiStore.uiConfig.theme
-    if (import.meta.env.DEV && uiStore.previewKuonRei) {
-        applyAppColorTokens(KUON_REI_SKIN, mode, PRIME_KUON_REI_PRIMARY_SCALE)
-        return
-    }
-
-    applyAppColorTokens(HAZEL_SKIN, mode)
+    const skin = BUILTIN_SKINS[uiStore.uiConfig.skinId]
+    applyAppColorTokens(skin, uiStore.uiConfig.theme)
 })
 const isDarkTheme = computed(() => uiStore.uiConfig.theme === 'dark')
 const rootClass = computed(() => [APP_ROOT_CLASS, { [APP_DARK_CLASS]: isDarkTheme.value }])
