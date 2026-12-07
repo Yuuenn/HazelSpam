@@ -10,6 +10,7 @@ import { useGlobalScrollbarStyle } from './composables/useGlobalScrollbarStyle'
 import { useHostThemeSync } from './composables/useHostThemeSync'
 import { applyAppColorTokens } from './theme/colorTokens'
 import { HAZEL_SKIN } from './theme/hazelSkin'
+import { KUON_REI_SKIN, PRIME_KUON_REI_PRIMARY_SCALE } from './theme/kuonReiSkin'
 import PanelMenu from './components/PanelMenu.vue'
 import PanelContent from './components/PanelContent.vue'
 import UpdateNoticeDialog from './components/UpdateNoticeDialog.vue'
@@ -37,7 +38,15 @@ uiStore.uiConfig.isShowPanel = false
 const panelVisible = toRef(uiStore.uiConfig, 'isShowPanel')
 const { shellStageClass, shellStageStyle, updateShellViewport } = useAppShellLayout(panelVisible)
 const { hostTheme, syncThemeFromHost } = useHostThemeSync(uiStore.uiConfig)
-watchEffect(() => applyAppColorTokens(HAZEL_SKIN, uiStore.uiConfig.theme))
+watchEffect(() => {
+    const mode = uiStore.uiConfig.theme
+    if (import.meta.env.DEV && uiStore.previewKuonRei) {
+        applyAppColorTokens(KUON_REI_SKIN, mode, PRIME_KUON_REI_PRIMARY_SCALE)
+        return
+    }
+
+    applyAppColorTokens(HAZEL_SKIN, mode)
+})
 const isDarkTheme = computed(() => uiStore.uiConfig.theme === 'dark')
 const rootClass = computed(() => [APP_ROOT_CLASS, { [APP_DARK_CLASS]: isDarkTheme.value }])
 const panelDialogClass = computed(() => [APP_MODAL_CLASS, { [APP_DARK_CLASS]: isDarkTheme.value }])
@@ -521,14 +530,14 @@ useGlobalScrollbarStyle()
 
 :global(.hazelspam-toast.p-toast .p-toast-message-success .hazelspam-toast-icon--success) {
     --hazelspam-toast-icon-mask-size: 130% 130%;
-    color: var(--hazelspam-color-success, #16a34a);
+    color: var(--hazelspam-color-success-foreground, var(--hazelspam-color-success, #16a34a));
     -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m5 12l5 5L20 7'/%3E%3C/svg%3E");
     mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m5 12l5 5L20 7'/%3E%3C/svg%3E");
 }
 
 :global(.hazelspam-toast.p-toast .p-toast-message-error .hazelspam-toast-icon--error) {
     --hazelspam-toast-icon-mask-size: 122% 122%;
-    color: var(--hazelspam-color-danger, #d83b44);
+    color: var(--hazelspam-color-danger-foreground, var(--hazelspam-color-danger, #d83b44));
     -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M18 6L6 18M6 6l12 12'/%3E%3C/svg%3E");
     mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M18 6L6 18M6 6l12 12'/%3E%3C/svg%3E");
 }

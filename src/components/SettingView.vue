@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defineAsyncComponent } from 'vue'
 import FileUpload from 'primevue/fileupload'
 import SelectButton from 'primevue/selectbutton'
 import ToggleSwitch from 'primevue/toggleswitch'
@@ -13,6 +14,10 @@ import {
     PROJECT_HOMEPAGE_URL
 } from '@/constants/brand'
 import brandLogoUrl from '@/assets/Icon.svg?url'
+
+const SkinPreviewControl = import.meta.env.DEV
+    ? defineAsyncComponent(() => import('./SkinPreviewControl.vue'))
+    : null
 
 const {
     APP_VERSION,
@@ -168,6 +173,12 @@ const {
                                     </template>
                                 </SelectButton>
                             </div>
+                        </div>
+                        <div
+                            v-if="SkinPreviewControl"
+                            class="setting-control-item setting-control-item--switch"
+                        >
+                            <component :is="SkinPreviewControl" />
                         </div>
                     </div>
                 </section>

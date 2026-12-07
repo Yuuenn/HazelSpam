@@ -16,9 +16,11 @@ export type ThemeSemantics = {
     success: string
     successHover: string
     successActive: string
+    successForeground?: string
     danger: string
     dangerHover: string
     dangerActive: string
+    dangerForeground?: string
     highlightBackground: string
     highlightFocusBackground: string
     tooltipBackground: string

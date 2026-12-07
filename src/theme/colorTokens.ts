@@ -156,6 +156,8 @@ const createAppColorTokens = (skin: AppSkin, mode: AppThemeMode): ColorTokenMap 
         '--hazelspam-color-danger': semantics.danger,
         '--hazelspam-color-danger-hover': semantics.dangerHover,
         '--hazelspam-color-danger-active': semantics.dangerActive,
+        '--hazelspam-color-danger-foreground': semantics.dangerForeground ?? 'initial',
+        '--hazelspam-color-success-foreground': semantics.successForeground ?? 'initial',
         '--hazelspam-color-field-bg': formField.background,
         '--hazelspam-color-field-disabled-bg': formField.disabledBackground,
         '--hazelspam-color-field-border': formField.borderColor,
@@ -205,10 +207,19 @@ export const APP_COLOR_TOKENS: Record<AppThemeMode, ColorTokenMap> = {
     dark: createAppColorTokens(HAZEL_SKIN, 'dark')
 }
 
-export const applyAppColorTokens = (skin: AppSkin, mode: AppThemeMode) => {
+export const applyAppColorTokens = (
+    skin: AppSkin,
+    mode: AppThemeMode,
+    primaryScale?: Readonly<Record<number, string>>
+) => {
     if (typeof document === 'undefined') return
 
     const tokens = createAppColorTokens(skin, mode)
+    if (primaryScale) {
+        for (const [level, color] of Object.entries(primaryScale)) {
+            tokens[`--p-primary-${level}`] = color
+        }
+    }
     const tokenRules = Object.entries(tokens)
         .map(([name, value]) => `${name}: ${value};`)
         .join('\n    ')

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { APP_COLOR_STYLE_ID } from '@/constants/brand'
 import { APP_COLOR_TOKENS, applyAppColorTokens } from '@/theme/colorTokens'
-import { HAZEL_SKIN, type AppSkin } from '@/theme/hazelSkin'
+import { HAZEL_SKIN } from '@/theme/hazelSkin'
+import { KUON_REI_SKIN, PRIME_KUON_REI_PRIMARY_SCALE } from '@/theme/kuonReiSkin'
 
 const REQUIRED_TOKEN_KEYS = [
     '--hazelspam-color-accent-hover',
@@ -93,10 +94,6 @@ describe('APP_COLOR_TOKENS', () => {
 })
 
 it('applies a supplied skin in either mode to the panel and its floating surfaces', () => {
-    const skin: AppSkin = {
-        light: { ...HAZEL_SKIN.light, primary: '#244470' },
-        dark: { ...HAZEL_SKIN.dark, primary: '#8EB4ED' }
-    }
     const style = { id: '', textContent: '' }
     const appendChild = vi.fn()
     vi.stubGlobal('document', {
@@ -106,18 +103,26 @@ it('applies a supplied skin in either mode to the panel and its floating surface
     })
 
     try {
-        applyAppColorTokens(skin, 'light')
+        applyAppColorTokens(KUON_REI_SKIN, 'light', PRIME_KUON_REI_PRIMARY_SCALE)
         expect(style.id).toBe(APP_COLOR_STYLE_ID)
         expect(style.textContent).toContain('.hazelspam-dialog')
         expect(style.textContent).toContain('.hazelspam-toast')
         expect(style.textContent).toContain('.hazelspam-tooltip')
-        expect(style.textContent).toContain('--hazelspam-color-accent: #244470;')
-        expect(style.textContent).toContain('--p-primary-color: #244470;')
+        expect(style.textContent).toContain('--hazelspam-color-accent: #4E6B55;')
+        expect(style.textContent).toContain('--p-primary-color: #4E6B55;')
+        expect(style.textContent).toContain('--p-primary-50: #F1F8E6;')
 
-        applyAppColorTokens(skin, 'dark')
-        expect(style.textContent).toContain('--hazelspam-color-accent: #8EB4ED;')
-        expect(style.textContent).toContain('--p-primary-color: #8EB4ED;')
-        expect(style.textContent).not.toContain('#244470')
+        applyAppColorTokens(KUON_REI_SKIN, 'dark', PRIME_KUON_REI_PRIMARY_SCALE)
+        expect(style.textContent).toContain('--hazelspam-color-accent: #C9DDBD;')
+        expect(style.textContent).toContain('--p-primary-contrast-color: #233127;')
+        expect(style.textContent).toContain('--hazelspam-color-danger: #D83B44;')
+        expect(style.textContent).toContain('--hazelspam-color-danger-foreground: #F29AA7;')
+        expect(style.textContent).toContain('--hazelspam-color-success-foreground: #95C6A5;')
+
+        applyAppColorTokens(HAZEL_SKIN, 'dark')
+        expect(style.textContent).toContain('--hazelspam-color-accent: #57C7A2;')
+        expect(style.textContent).not.toContain('--p-primary-50:')
+        expect(style.textContent).not.toContain('#F29AA7')
         expect(appendChild).toHaveBeenCalledTimes(1)
         expect(APP_COLOR_TOKENS.dark['--hazelspam-color-accent']).toBe(HAZEL_SKIN.dark.primary)
     } finally {
